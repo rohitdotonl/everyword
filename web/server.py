@@ -23,6 +23,7 @@ from lexcore import LexCore, audio, normalized
 PORT = int(os.environ.get("EVERYWORD_PORT") or 8765)
 PAGE = Path(__file__).with_name("page.html")
 ICON = Path(__file__).with_name("icon.svg")
+FONT = Path(__file__).with_name("literata.woff2")
 SOUNDS = {b"Ogg": "audio/ogg", b"RIF": "audio/wav", b"ID3": "audio/mpeg"}
 
 
@@ -77,6 +78,10 @@ class Everyword:
 
     def advised(self, db, found):
         word = found["word"]
+        if stage := practice.stage(db, word):
+            title = "You own this word" if stage == "owned" else "You are learning this word"
+            return dict(found, advice={"worth": True, "title": title, "detail": "", "tap": False,
+                                       "chosen": False, "stage": stage})
         times = store.visits(db, word, including=time.time())
         return dict(found, advice=words.advice(found["facts"], times, store.wanted(db, word)))
 
@@ -99,7 +104,10 @@ class Everyword:
 
     def recent(self):
         with store.connect() as db:
-            return {"words": store.recent(db), "owned": practice.owned(db)}
+            lately = [(word, practice.stage(db, word)) for word in store.recent(db)]
+            owned = practice.owned(db)
+        return {"words": [{"word": word, "meaning": self.entry(word).get("meaning", ""), "stage": stage}
+                          for word, stage in lately], "owned": owned}
 
     def practise(self, last):
         with store.connect() as db:
@@ -153,13 +161,13 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         """Keep looked-up words and the key out of the system log."""
 
-    def reply(self, body, kind="application/json", status=200):
+    def reply(self, body, kind="application/json", status=200, cache="no-store"):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
@@ -205,6 +213,8 @@ class Handler(BaseHTTPRequestHandler):
             return PAGE.read_bytes(), "text/html; charset=utf-8"
         if name == "icon.svg":
             return ICON.read_bytes(), "image/svg+xml"
+        if name == "literata.woff2":
+            return FONT.read_bytes(), "font/woff2", 200, "private, max-age=31536000"
         if name == "look":
             return app.look(query),
         if name == "recent":

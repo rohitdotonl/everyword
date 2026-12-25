@@ -55,6 +55,12 @@ def owned(db):
     return db.execute("SELECT count(*) FROM cards WHERE owned_at IS NOT NULL").fetchone()[0]
 
 
+def stage(db, word):
+    """Say if a word is being learned, is owned, or is neither ("")."""
+    row = db.execute("SELECT owned_at FROM cards WHERE word=?", (word,)).fetchone()
+    return "" if not row else "learning" if row[0] is None else "owned"
+
+
 # Choosing the next card
 
 def next_review(db, now, last):

@@ -113,7 +113,7 @@ def visits(db, word, *, including=None):
     return occasions(moments + ([] if including is None else [including]))
 
 
-def recent(db, limit=12):
+def recent(db, limit=8):
     return [word for word, in db.execute(
         "SELECT word FROM lookups GROUP BY word ORDER BY max(looked_up) DESC, max(id) DESC LIMIT ?", (limit,))]
 

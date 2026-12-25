@@ -28,12 +28,16 @@ To see the code again, run `everyword link`. The link contains a private key, so
 - **Worth learning** means it will be offered when you practise. **Just look it up** means it is rare, old-fashioned or specialist. Tap that note to learn it anyway. It also changes by itself the third time you look the word up.
 - The round button plays a recording if there is one, and otherwise uses your phone's own voice. Recordings need the internet. Everything else works without it.
 
+The words you looked up lately are listed under the search box. A green sprout means you are learning the word, and a star means you own it.
+
 ## Practise
 
 Tap **Practise** when you have a few minutes. It stops by itself after 10, or whenever you close it. Every answer is saved as you tap it. If the laptop is out of reach, the phone keeps the answer and sends it later.
 
 - Reviews come first, then up to 5 new words a day: **Learn** or **Skip**. A skipped word returns if you look it up three more times.
 - In a review, try to remember, tap **Show answer**, then **Got it** or **Not yet**. Everyword picks the next day to ask.
+- The yellow bar at the top shows how much of the 10 minutes has gone.
+- On the laptop, Space shows the answer, then the left arrow means **Not yet** and the right arrow **Got it**.
 - If the meaning is not the one you met, open **Wrong meaning?** and tap the right one.
 - Days you miss add nothing. A day ends at 4 in the morning.
 - After about 90 days a word is tested in a sentence you have not seen in practice. Understand it there and you own it. If the dictionary has no spare sentence, you see the word alone.

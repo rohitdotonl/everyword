@@ -43,6 +43,7 @@ class Page(HomeTest):
             self.assertEqual(caught.exception.code, 404)
             caught.exception.close()
         self.assertEqual(server.private_key(), self.key)
+        self.assertEqual(self.raw("literata.woff2")[0], "font/woff2")
 
     def test_lookup_shows_one_meaning_and_does_not_save(self):
         bank = self.ask("look?q=bank")
@@ -54,7 +55,8 @@ class Page(HomeTest):
         self.assertTrue(self.ask("save?q=Mice.", "POST")["saved"])
         self.assertFalse(self.ask("save?q=qzxv", "POST")["saved"])
         self.assertEqual(self.history(), [("mouse", "mice")])
-        self.assertEqual(self.ask("recent"), {"words": ["mouse"], "owned": 0})
+        self.assertEqual(self.ask("recent"), {"owned": 0, "words": [
+            {"word": "mouse", "meaning": self.ask("look?q=mouse")["meaning"], "stage": ""}]})
 
     def test_saving_needs_a_post(self):
         with self.assertRaises(HTTPError) as caught:
@@ -79,6 +81,8 @@ class Page(HomeTest):
         send = f"answer?id=1&q=bank&answer=learn&front=new&seconds=4&age=120&sense={other['sense']}"
         for _ in range(2):  # A phone that lost the reply sends it again.
             self.assertTrue(self.ask(send, "POST")["saved"])
+        self.assertEqual(self.ask("look?q=bank")["advice"]["stage"], "learning")
+        self.assertEqual(self.ask("recent")["words"][0]["stage"], "learning")
         review = self.ask("practise")
         self.assertEqual((review["front"], review["meaning"], review["example"]),
                          ("word", other["meaning"], other["example"]))
