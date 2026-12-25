@@ -43,6 +43,7 @@ class Page(HomeTest):
             self.assertEqual(caught.exception.code, 404)
             caught.exception.close()
         self.assertEqual(server.private_key(), self.key)
+        self.assertEqual(self.raw("literata.woff2")[0], "font/woff2")
 
     def test_lookup_shows_one_meaning_and_does_not_save(self):
         bank = self.ask("look?q=bank")
@@ -54,7 +55,8 @@ class Page(HomeTest):
         self.assertTrue(self.ask("save?q=Mice.", "POST")["saved"])
         self.assertFalse(self.ask("save?q=qzxv", "POST")["saved"])
         self.assertEqual(self.history(), [("mouse", "mice")])
-        self.assertEqual(self.ask("recent"), {"words": ["mouse"]})
+        self.assertEqual(self.ask("recent"), {"owned": 0, "words": [
+            {"word": "mouse", "meaning": self.ask("look?q=mouse")["meaning"], "stage": ""}]})
 
     def test_saving_needs_a_post(self):
         with self.assertRaises(HTTPError) as caught:
@@ -67,6 +69,34 @@ class Page(HomeTest):
         self.assertTrue(self.ask("want?q=fox&yes=1", "POST")["advice"]["worth"])
         self.assertTrue(self.ask("look?q=fox")["advice"]["chosen"])
         self.assertFalse(self.ask("want?q=fox&yes=0", "POST")["advice"]["worth"])
+
+    def test_practise_from_lookup_to_review(self):
+        self.assertTrue(self.ask("practise")["empty"])
+        self.ask("save?q=bank", "POST")
+        self.assertEqual(self.ask("practise")["type"], "done")  # The small dictionary has no frequencies.
+        self.ask("want?q=bank&yes=1", "POST")
+        new = self.ask("practise")
+        self.assertEqual((new["type"], new["word"]), ("new", "bank"))
+        other = new["others"][0]
+        send = f"answer?id=1&q=bank&answer=learn&front=new&seconds=4&age=120&sense={other['sense']}"
+        for _ in range(2):  # A phone that lost the reply sends it again.
+            self.assertTrue(self.ask(send, "POST")["saved"])
+        self.assertEqual(self.ask("look?q=bank")["advice"]["stage"], "learning")
+        self.assertEqual(self.ask("recent")["words"][0]["stage"], "learning")
+        review = self.ask("practise")
+        self.assertEqual((review["front"], review["meaning"], review["example"]),
+                         ("word", other["meaning"], other["example"]))
+        self.assertEqual(self.ask("practise?last=bank")["type"], "done")
+        self.assertTrue(self.ask(f"meaning?q=bank&sense={new['sense']}", "POST")["saved"])
+        self.assertEqual(self.ask("practise")["meaning"], new["meaning"])
+        self.assertTrue(self.ask("answer?id=2&q=bank&answer=got&front=word", "POST")["saved"])
+        self.assertEqual(self.ask("practise")["type"], "done")
+
+    def test_answers_need_a_post(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.raw("answer?id=1&q=bank&answer=learn&front=new")
+        caught.exception.close()
+        self.assertFalse(self.ask("answer?id=1&q=bank&answer=nonsense&front=new", "POST")["saved"])
 
     def test_odd_input_gets_a_calm_answer(self):
         for text in ("", "%20", "123", "%F0%9F%98%80", "a" * 500, "%27%22%3Cb%3E", "%00"):

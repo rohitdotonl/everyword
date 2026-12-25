@@ -2,6 +2,7 @@
 import re
 
 from lexcore import core
+from lexcore.study import alternatives
 from lexcore.text import LOW_PRIORITY, STOP
 
 KINDS = {"adj": "adjective", "adv": "adverb", "prep": "preposition", "conj": "conjunction", "det": "determiner",
@@ -71,8 +72,12 @@ def choose(word, groups, extra, common):
     return group, group["senses"][0], rows[0]
 
 
-def example(word, sense, guide, sentences):
-    """Find a short modern sentence. A missing example is better than a confusing one."""
+def sentence_case(text):
+    return text[:1].upper() + text[1:]
+
+
+def examples(word, sense, guide, sentences):
+    """List short modern sentences, best first. None is better than a confusing one."""
     if guide:
         lines = guide[3]
     else:
@@ -81,12 +86,47 @@ def example(word, sense, guide, sentences):
                  and not OLD_STYLE.search(line)]
     # Everyday sentences are not tied to a meaning, so they come last.
     everyday = [line for line in sentences if re.search(rf"\b{re.escape(word)}", line, re.I)]
-    line = next(iter([*lines, *everyday]), "")
-    return line[:1].upper() + line[1:]
+    return list(dict.fromkeys(sentence_case(line) for line in [*lines, *everyday]))
 
 
-def find(reader, query):
-    """Look a word up and keep only what one phone screen needs."""
+def spare_examples(sense, pos, extra):
+    """List longer or plainer sentences, good enough to test a word but not to introduce it."""
+    known = stems(sense["definition"])
+    lines = [line for line in core.reading_examples(sense)
+             if not core.example_quality(line, sense["exampleSources"], display=True)[0]]
+    for row in extra:
+        if row[1] == pos and known & stems(row[2]):
+            lines += [line for line in row[3] if len(line) <= 160 and not core.LESS_READABLE.search(line)]
+    return list(dict.fromkeys(sentence_case(line) for line in lines
+                              if len(line.split()) >= 4 and not OLD_STYLE.search(line)))
+
+
+def whole(forms):
+    """Match any form of a word, but not inside a longer one."""
+    pattern = "|".join(re.escape(form) for form in sorted(forms, key=len, reverse=True))
+    return re.compile(rf"(?<![\w-])(?:{pattern})(?![\w-])", re.I)
+
+
+def split(sentence, forms):
+    """Cut a sentence around the word: (before, word, after). None unless it is there exactly once."""
+    found = list(whole(forms).finditer(sentence))
+    if len(found) != 1:
+        return None
+    start, end = found[0].span()
+    return sentence[:start], sentence[start:end], sentence[end:]
+
+
+def pick(groups, sense_id):
+    """Find one exact meaning, or None when the dictionary does not have it."""
+    return next(((g, s) for g in groups for s in g["senses"] if sense_id and s.get("id") == sense_id), None)
+
+
+def find(reader, query, sense_id="", card=False):
+    """Look a word up and keep only what one phone screen needs.
+
+    `sense_id` asks for that meaning instead of the main one. `card` adds what a
+    flashcard needs for later: more sentences, the word's forms and a similar word.
+    """
     result = reader.lookup(query, example_limit=None)
     groups = [group for group in result.get("groups", []) if group["senses"]]
     if not groups:
@@ -95,6 +135,8 @@ def find(reader, query):
     extra, sentences, _, _ = core.supplement(reader.db, word)
     zipf = result.get("zipf") or 0
     group, sense, guide = choose(word, groups, extra, zipf >= 4)
+    if sense_id != sense.get("id") and (other := pick(groups, sense_id)):
+        group, sense, guide, sentences = *other, None, []  # Everyday sentences suit the main meaning only.
     text, tags = meaning(sense), sense["tags"]
     if guide:
         # WordNet writes its labels in front, as in "(archaic) in truth".
@@ -107,16 +149,19 @@ def find(reader, query):
     regions = sorted(sense.get("regions") or [], key=lambda row: row["region"] != "UK")
     forms = [word, *result.get("inflections", [])]
     marks = ",".join("?" * len(forms))
+    lines = examples(word, sense, guide, sentences)
     best, = reader.db.execute(f"SELECT max(zipf) FROM frequency WHERE word IN ({marks})", forms).fetchone()
-    return {
+    found = {
         "word": word,
+        "sense": "" if guide else sense.get("id", ""),
         "shown": group.get("spelling") or result["word"],
         "closest": result["match"] == "correction",
         "kind": KINDS.get(group["pos"], group["pos"]),
         "ipa": next((row["ipa"] for row in regions if row["ipa"]), ""),
         "meaning": text,
-        "example": example(word, sense, guide, sentences),
-        "others": [{"kind": KINDS.get(g["pos"], g["pos"]), "meaning": meaning(s)} for g, s in others[:5]],
+        "example": next(iter(lines), ""),
+        "others": [{"kind": KINDS.get(g["pos"], g["pos"]), "meaning": meaning(s), "sense": s.get("id", ""),
+                    "example": next(iter(examples(word, s, None, [])), "")} for g, s in others[:5]],
         "recorded": any(row["recording"] for row in regions),
         "recordings": [row["recording"] for row in regions if row["recording"]],
         "facts": {
@@ -127,6 +172,25 @@ def find(reader, query):
             "phrase": " " in word,
         },
     }
+    if card:
+        found["forms"] = list(dict.fromkeys([found["shown"], *forms]))
+        found["sentences"] = lines[:1] + [line for line in lines[1:] if split(line, found["forms"])][:7]
+        spare = [] if guide else spare_examples(sense, group["pos"], extra)
+        found["spare"] = [line for line in spare if line not in lines and split(line, found["forms"])][:4]
+        similar = [] if guide else alternatives(reader, word, group["pos"], sense, forms)
+        found["compare"] = {"word": similar[0]["word"], "meaning": sentence_case(similar[0]["definition"])} \
+            if similar else None
+    return found
+
+
+def frequency(reader, wanted):
+    """Return {word: Zipf score} for the words that have one."""
+    found = {}
+    for start in range(0, len(wanted), 500):
+        some = wanted[start:start + 500]
+        marks = ",".join("?" * len(some))
+        found.update(reader.db.execute(f"SELECT word, max(zipf) / 100.0 FROM frequency WHERE word IN ({marks}) GROUP BY word", some))
+    return found
 
 
 def drawback(facts):

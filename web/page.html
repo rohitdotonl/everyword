@@ -4,59 +4,183 @@
 <meta charset="utf-8">
 <title>Everyword</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffd93b">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#141416" media="(prefers-color-scheme:dark)">
+<link rel="icon" href="icon.svg">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#141416);--ink:light-dark(#17171a,#f3f1ea);--soft:light-dark(#5a5a60,#b3b1aa);--line:light-dark(#d9d8d2,#3b3b40);--mark:#ffd93b;--blue:light-dark(#2b3fe0,#93a0ff);--serif:Literata,"Noto Serif",Georgia,serif}
+/* Literata, SIL Open Font License 1.1. Served by the laptop, so it works without the internet. */
+@font-face{font-family:Literata;src:url(literata.woff2) format("woff2");font-weight:200 900;font-display:swap}
+/* Yellow is a highlighter pen: it marks the word, and nothing else that you tap. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141416);--ink:light-dark(#17171a,#f3f1ea);--soft:light-dark(#5a5a60,#b3b1aa);--line:light-dark(#dcdbd6,#3b3b40);--fill:light-dark(#f4f3ef,#212125);--pen:light-dark(#ffe15c,#7a6200);--bar:#ffd93b;--good:light-dark(#176b3a,#8fdcab);--good-fill:light-dark(#dcf3e3,#1b3d29);--blue:light-dark(#2b3fe0,#93a0ff);--serif:Literata,"Noto Serif",Georgia,serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,sans-serif}
-main{max-width:560px;margin:auto;padding:16px 18px 40px}
-input{width:100%;font:inherit;font-size:20px;padding:13px 16px;border:2px solid var(--ink);border-radius:14px;background:none;color:inherit}
-input::-webkit-search-cancel-button{display:none}
-button{font:inherit;color:inherit;background:none;border:1.5px solid var(--line);border-radius:12px;padding:8px 14px;min-height:48px;cursor:pointer;text-align:left}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:14px 18px 0}
+h1,h2,p{margin:0}
+h1,.meaning,.example,#cue{font-family:var(--serif)}
+h1{font-size:38px;line-height:1.2;font-weight:650;overflow-wrap:anywhere;letter-spacing:-.01em}
+h1 span,#cue strong{background:linear-gradient(transparent 58%,var(--pen) 58% 92%,transparent 92%);padding:0 .12em;margin:0 -.12em}
+h2{font-size:15px;color:var(--soft);font-weight:600;margin:0 0 4px}
+svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:14px;padding:8px 14px;min-height:48px;cursor:pointer;text-align:left;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active:not(:disabled){transform:scale(.98)}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-input:focus-visible{outline:0;border-color:var(--blue)}
-h1,.meaning,.example{font-family:var(--serif)}
-h1{font-size:36px;line-height:1.15;margin:0;overflow-wrap:anywhere}
-h2{font-size:16px;color:var(--soft);font-weight:600;margin:28px 0 10px}
-p{margin:0}
-.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:24px}
-#sound{flex:none;width:52px;height:52px;padding:0;display:grid;place-items:center;border-radius:50%;border-color:var(--ink)}
-#sound svg{width:26px;height:26px}
-#sound.busy{opacity:.45}
-.soft{color:var(--soft);font-size:16px}
-.meaning{font-size:21px;line-height:1.42;margin-top:12px}
-.example{font-style:italic;margin-top:14px}
-#advice{display:block;width:100%;margin-top:20px;font-weight:600;border:1.5px dashed var(--soft);padding:11px 14px}
-#advice.worth{background:var(--mark);color:#17171a;border:1.5px solid var(--mark)}
-#advice small{display:block;font-size:15px;font-weight:400}
-#advice:disabled{cursor:default;opacity:1}
-details{margin-top:22px;border-top:1.5px solid var(--line);padding-top:6px}
-summary{padding:10px 0;cursor:pointer;color:var(--soft)}
-ol{margin:0;padding-left:24px}
-li{margin-bottom:12px}
-.chips{display:flex;flex-wrap:wrap;gap:10px}
-#message{margin-top:24px}
+.round{flex:none;width:48px;height:48px;padding:0;display:grid;place-items:center;border-radius:50%}
+.sound{background:var(--fill)}
+.sound.busy{opacity:.45}
+.main{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;font-weight:600;background:var(--ink);color:var(--bg)}
+.soft{color:var(--soft);font-size:15px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.meaning{font-size:21px;line-height:1.45;margin-top:14px}
+.example{color:var(--soft);font-size:18px;margin-top:14px;padding-left:14px;border-left:3px solid var(--line)}
+.example:empty{display:none}
+.fold{margin-top:20px}
+.fold summary{display:inline-flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;color:var(--soft);list-style:none;border-radius:10px}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary svg:last-child{width:18px;height:18px;transition:transform .15s}
+.fold[open] summary svg:last-child{transform:rotate(180deg)}
+.tip{display:flex;align-items:center;gap:10px;margin-top:18px;color:var(--soft)}
+
+#lookup,#practise{display:flex;flex-direction:column;min-height:calc(100vh - 14px);min-height:calc(100dvh - 14px)}
+#form{position:relative}
+#form>svg{position:absolute;left:16px;top:17px;color:var(--soft);pointer-events:none}
+#box{width:100%;height:56px;font:inherit;font-size:20px;padding:0 52px 0 50px;border:2px solid transparent;border-radius:18px;background:var(--fill);color:inherit;appearance:none}
+#box::placeholder{color:var(--soft);opacity:1}
+#box::-webkit-search-cancel-button{display:none}
+#box:focus-visible{outline:0;border-color:var(--ink)}
+#clear{position:absolute;right:4px;top:4px;color:var(--soft)}
+#entry{margin-top:26px}
+#kind,#cardKind{margin-top:7px}
+#advice{display:flex;align-items:center;gap:12px;width:100%;margin-top:22px;padding:11px 16px;background:var(--fill);font-weight:600}
+#advice small{display:block;font-size:15px;font-weight:400;color:var(--soft)}
+#advice.worth{background:var(--good-fill);color:var(--good)}
+#advice.worth small{color:inherit}
+#advice:disabled{cursor:default}
+#others{margin:0;padding-left:22px;font-family:var(--serif)}
+#others li{margin-bottom:12px}
+#others .soft{font-family:system-ui,sans-serif}
 .old{opacity:.4}
+#lately{margin-top:28px}
+#list button{display:flex;align-items:center;gap:12px;width:100%;padding:10px 0;border-radius:0;border-bottom:1px solid var(--line)}
+#list li:last-child button{border-bottom:0}
+#list,#guesses{list-style:none;margin:0;padding:0}
+#list span{flex:1;min-width:0}
+#list b{display:block;font:600 18px/1.4 var(--serif)}
+#list small{display:block;font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list svg{color:var(--good)}
+#guesses button{display:flex;align-items:center;gap:12px;width:100%;padding:0;font:600 19px var(--serif)}
+#guesses svg{color:var(--soft)}
+#go{position:sticky;bottom:0;margin-top:auto;padding:22px 0 14px;background:linear-gradient(transparent,var(--bg) 22px)}
+#owned{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:9px}
+#owned svg{width:17px;height:17px}
+
+#top{display:flex;align-items:center;gap:12px}
+#leave{margin-left:-12px}
+#time{flex:1;height:6px;border-radius:3px;background:var(--fill);overflow:hidden}
+#time i{display:block;height:100%;width:100%;border-radius:3px;background:var(--bar);transform:scaleX(0);transform-origin:left;transition:transform 1s linear}
+#task{outline:0;margin-top:22px}
+#note{display:flex;align-items:center;gap:10px;font-weight:600;background:var(--good-fill);color:var(--good);border-radius:14px;padding:12px 16px;margin-bottom:20px}
+#asks{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+#asks svg{width:19px;height:19px}
+#cue{font-size:25px;line-height:1.45}
+#cue+#answer:not([hidden]){margin-top:0}
+#cue:not([hidden])+#answer{margin-top:22px}
+#cue strong{font-weight:650}
+#compare{margin-top:18px;padding:13px 16px;border-radius:14px;background:var(--fill)}
+#drop{display:flex;align-items:center;gap:10px;margin:12px 0 0 -14px;color:var(--soft)}
+#picks button{width:100%;margin-bottom:8px;background:var(--fill);font-family:var(--serif)}
+#taps{display:flex;gap:12px;position:sticky;bottom:0;margin-top:auto;padding:22px 0 18px;background:linear-gradient(transparent,var(--bg) 22px)}
+#taps button{flex:1;min-width:0;min-height:62px}
+#left{background:var(--fill);color:inherit}
+#right.got{background:var(--good-fill);color:var(--good)}
+#taps button:disabled{opacity:.4;cursor:default}
+#over{margin:auto 0;padding-bottom:12vh;text-align:center}
+#over>svg{width:76px;height:76px;stroke-width:1.3;color:var(--good);margin-bottom:14px}
+#over h1{font-size:30px}
+#overText{margin-top:6px;color:var(--soft)}
+#tally{display:flex;justify-content:center;gap:12px;margin:26px 0}
+#tally div{flex:1;max-width:150px;padding:14px 6px;border-radius:16px;background:var(--fill)}
+#tally svg{color:var(--good)}
+#tally b{display:block;font:650 30px/1.2 var(--serif)}
+#tally small{font-size:15px;color:var(--soft)}
+@media (prefers-reduced-motion:no-preference){
+.in{animation:in .18s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+<!-- Icons from Lucide, lucide.dev, ISC License, Copyright (c) 2026 Lucide Icons and Contributors -->
+<svg hidden>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-cards" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+<symbol id="i-sprout" viewBox="0 0 24 24"><path d="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3"/><path d="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4"/><path d="M5 21h14"/></symbol>
+<symbol id="i-skip" viewBox="0 0 24 24"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-again" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-off" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+<symbol id="i-gap" viewBox="0 0 24 24"><path d="M12 20h-1a2 2 0 0 1-2-2 2 2 0 0 1-2 2H6"/><path d="M13 8h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-7"/><path d="M5 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h1"/><path d="M6 4h1a2 2 0 0 1 2 2 2 2 0 0 1 2-2h1"/><path d="M9 6v12"/></symbol>
+</svg>
 <main>
+<div id="lookup">
 <form id="form" action="#" role="search">
+<svg aria-hidden="true"><use href="#i-search"/></svg>
 <input id="box" type="search" enterkeyhint="search" aria-label="Type or say a word" placeholder="Type or say a word" autofocus autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80">
+<button id="clear" class="round" type="button" aria-label="Clear" hidden><svg aria-hidden="true"><use href="#i-x"/></svg></button>
 </form>
-<p id="message" role="status" hidden></p>
+<p id="message" class="tip" role="status" hidden></p>
 <article id="entry" hidden>
 <p id="closest" class="soft" hidden></p>
-<div class="head"><h1 id="word"></h1>
-<button id="sound" type="button" aria-label="Hear it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg></button></div>
+<div class="head"><h1><span id="word"></span></h1>
+<button id="sound" class="round sound" type="button" aria-label="Hear it"><svg aria-hidden="true"><use href="#i-volume"/></svg></button></div>
 <p id="kind" class="soft"></p>
 <p id="meaning" class="meaning"></p>
 <p id="example" class="example"></p>
 <button id="advice" type="button"></button>
-<details id="more"><summary>Other meanings</summary><ol id="others"></ol></details>
+<details id="more" class="fold"><summary><svg aria-hidden="true"><use href="#i-layers"/></svg>Other meanings<svg aria-hidden="true"><use href="#i-down"/></svg></summary><ol id="others"></ol></details>
 </article>
-<section id="chips" hidden><h2 id="chipsTitle"></h2><div id="chipList" class="chips"></div></section>
+<section id="lately" hidden><h2 id="latelyTitle"></h2><ul id="list"></ul><ul id="guesses"></ul></section>
+<section id="go"><button id="start" class="main" type="button"><svg aria-hidden="true"><use href="#i-cards"/></svg>Practise</button>
+<p id="owned" class="soft" hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></p></section>
+</div>
+<section id="practise" aria-label="Practise" hidden>
+<div id="top"><button id="leave" class="round" type="button" aria-label="Back to Look up"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+<div id="time" aria-hidden="true"><i></i></div></div>
+<p id="trouble" class="tip" role="status" hidden></p>
+<div id="task" tabindex="-1" hidden>
+<p id="note" role="status" hidden></p>
+<p id="asks" class="soft"></p>
+<p id="cue" hidden></p>
+<div id="answer">
+<div class="head"><h1><span id="cardWord"></span></h1>
+<button id="cardSound" class="round sound" type="button" aria-label="Hear it"><svg aria-hidden="true"><use href="#i-volume"/></svg></button></div>
+<div id="back">
+<p id="cardKind" class="soft"></p>
+<p id="cardMeaning" class="meaning"></p>
+<p id="cardExample" class="example"></p>
+<p id="compare" hidden></p>
+<button id="drop" type="button" hidden><svg aria-hidden="true"><use href="#i-trash"/></svg>You keep missing this word. Drop it?</button>
+<details id="wrong" class="fold"><summary><svg aria-hidden="true"><use href="#i-swap"/></svg>Wrong meaning?<svg aria-hidden="true"><use href="#i-down"/></svg></summary><div id="picks"></div></details>
+</div>
+</div>
+</div>
+<div id="over" hidden><svg aria-hidden="true"><use id="overIcon"/></svg><h1 id="overTitle"></h1><p id="overText"></p>
+<div id="tally"></div>
+<button id="finish" class="main" type="button"><svg aria-hidden="true"><use href="#i-search"/></svg>Look up a word</button></div>
+<div id="taps"><button id="left" class="main" type="button"></button><button id="right" class="main" type="button"></button></div>
+</section>
 </main>
 <script>
 "use strict"
@@ -69,6 +193,28 @@ let shown = null      // the entry on screen
 let unsaved = ""      // typed text whose lookup is not saved yet
 let typingTimer, savingTimer, request
 
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use")
+  use.setAttribute("href", "#i-" + name)
+  svg.setAttribute("aria-hidden", "true")
+  svg.append(use)
+  return svg
+}
+
+function make(tag, ...inside) {
+  const made = document.createElement(tag)
+  made.append(...inside)
+  return made
+}
+
+// Play the short entrance again, even on an element that is already there.
+function enter(element) {
+  element.classList.remove("in")
+  void element.offsetWidth
+  element.classList.add("in")
+}
+
 const address = (name, options) => base + name + "?" + new URLSearchParams(options)
 
 async function ask(name, options = {}, init = {}) {
@@ -80,20 +226,34 @@ async function ask(name, options = {}, init = {}) {
 }
 
 function say(text) {
-  $("message").textContent = text
+  $("message").replaceChildren(icon(text.includes("laptop") ? "off" : "bulb"), make("span", text))
   $("message").hidden = !text
 }
 
-function chips(title, words) {
-  $("chips").hidden = !words.length
-  $("chipsTitle").textContent = title
-  $("chipList").replaceChildren(...words.map(word => {
-    const chip = document.createElement("button")
-    chip.type = "button"
-    chip.textContent = word
-    chip.onclick = () => { box.value = word; look() }
-    return chip
+function row(word, ...inside) {
+  const button = make("button", ...inside)
+  button.type = "button"
+  button.onclick = () => { box.value = word; look() }
+  return make("li", button)
+}
+
+// Under the search box: words looked up lately, or guesses at a misspelt one, or nothing.
+function below(title = "", rows = [], guesses = []) {
+  $("lately").hidden = !rows.length && !guesses.length
+  $("latelyTitle").textContent = title
+  $("list").replaceChildren(...rows.map(({word, meaning, stage}) => {
+    const mark = stage ? [icon(stage === "owned" ? "star" : "sprout")] : []
+    if (stage) mark[0].setAttribute("aria-label", stage === "owned" ? "You own it" : "You are learning it")
+    mark[0]?.removeAttribute("aria-hidden")
+    mark[0]?.setAttribute("role", "img")
+    return row(word, make("span", make("b", word), make("small", meaning)), ...mark)
   }))
+  $("guesses").replaceChildren(...guesses.map(word => row(word, icon("search"), word)))
+}
+
+function own(count) {
+  $("owned").lastElementChild.textContent = `Words you own: ${count}`
+  $("owned").hidden = false
 }
 
 function save() {
@@ -107,16 +267,16 @@ function save() {
     .catch(() => { if (!unsaved && box.value.trim() === word) unsaved = word })
 }
 
-function advise({worth, title, detail, tap}) {
+function advise({worth, title, detail, tap, stage}) {
   const button = $("advice")
   button.className = worth ? "worth" : ""
   button.disabled = !tap
-  const small = document.createElement("small")
-  small.textContent = detail
-  button.replaceChildren(title, ...(detail ? [small] : []))
+  button.replaceChildren(icon(stage === "owned" ? "star" : worth ? "sprout" : "eye"),
+    make("span", title, ...(detail ? [make("small", detail)] : [])))
 }
 
 function show(entry) {
+  if (shown?.word !== entry.word) enter($("entry"))
   shown = entry
   $("entry").classList.remove("old")
   $("entry").hidden = false
@@ -143,6 +303,7 @@ async function look() {
   clearTimeout(savingTimer)
   request?.abort()
   unsaved = ""
+  $("clear").hidden = !box.value
   const typed = box.value.trim()
   if (!typed) return home()
   const mine = request = new AbortController()
@@ -155,9 +316,9 @@ async function look() {
       shown = null
       $("entry").hidden = true
       if (!entry.suggestions.length) say("Not in the dictionary. Check the spelling.")
-      return chips("Did you mean", entry.suggestions)
+      return below("Did you mean", [], entry.suggestions)
     }
-    chips("", [])
+    below()
     show(entry)
     unsaved = typed
     savingTimer = setTimeout(save, SETTLED)
@@ -165,7 +326,7 @@ async function look() {
     if (mine !== request) return
     shown = null
     $("entry").hidden = true
-    chips("", [])
+    below()
     say("Can’t reach your laptop. Check that it is awake and on the same Wi-Fi. Trying again…")
     typingTimer = setTimeout(look, 3000)
   }
@@ -176,10 +337,12 @@ async function home() {
   shown = null
   $("entry").hidden = true
   say("")
-  chips("", [])
+  below()
   try {
-    const {words} = await ask("recent", {}, {signal: mine.signal})
-    if (mine === request) chips("Looked up lately", words)
+    const {words, owned} = await ask("recent", {}, {signal: mine.signal})
+    if (mine !== request) return
+    below("Looked up lately", words)
+    own(owned)
   } catch {
     if (mine === request) say("Can’t reach your laptop. Check that it is awake and on the same Wi-Fi.")
   }
@@ -205,22 +368,22 @@ function play(options) {
   return player.play()
 }
 
-$("sound").onclick = async () => {
-  const entry = shown
-  if (!entry) return
-  $("sound").classList.add("busy")
+async function hear(entry, button, current, silent) {
+  button.classList.add("busy")
   try {
     // Best first: a person's recording, then the phone's voice, then the laptop's.
     const ways = [() => phoneVoice(entry.shown), () => play({q: entry.word, voice: "laptop"})]
     if (entry.recorded) ways.unshift(() => play({q: entry.word}))
     for (const way of ways) {
-      try { await way(); return } catch { if (shown !== entry) return }
+      try { await way(); return } catch { if (current() !== entry) return }
     }
-    say("No sound is available for this word.")
+    silent("No sound is available for this word.")
   } finally {
-    $("sound").classList.remove("busy")
+    button.classList.remove("busy")
   }
 }
+
+$("sound").onclick = () => shown && hear(shown, $("sound"), () => shown, say)
 
 $("advice").onclick = async () => {
   const entry = shown
@@ -238,7 +401,14 @@ box.oninput = () => {
   clearTimeout(typingTimer)
   clearTimeout(savingTimer)
   unsaved = ""
+  $("clear").hidden = !box.value
   typingTimer = setTimeout(look, TYPING)
+}
+$("clear").onclick = () => {
+  save()
+  box.value = ""
+  box.focus()
+  look()
 }
 $("form").onsubmit = async event => {
   event.preventDefault()
@@ -246,15 +416,285 @@ $("form").onsubmit = async event => {
   await look()
   save()
 }
+
+// Practise
+
+const SESSION = 10 * 60 * 1000  // a session stops by itself after this long
+const AWAY = 2 * 60 * 1000      // coming back later than this opens Look up instead
+const TWICE = 350               // a second tap this soon was meant for the last button
+let practising = false
+let card = null       // the card on screen
+let open = false      // the answer is visible
+let last = ""         // the word just answered, which must not come straight back
+let turn = 0          // goes up when the screen changes, so late replies are ignored
+let tally = {learn: 0, got: 0}  // this session, for the last screen
+let cardStart, sessionStart, drawnAt, retryTimer
+
+// A clock that stops while the page is out of sight.
+let counted = 0, since = document.hidden ? null : performance.now()
+const clock = () => counted + (since === null ? 0 : performance.now() - since)
+
+// Answers stay on this phone until the laptop has saved them.
+let waiting = []
+try { waiting = JSON.parse(localStorage.getItem("answers")) || [] } catch {}
+function keep(list) {
+  waiting = list
+  try { localStorage.setItem("answers", JSON.stringify(list)) } catch {}
+}
+
+async function sendAll() {
+  while (waiting.length) {
+    const {at, ...answer} = waiting[0]
+    const age = Math.max(0, Math.round((Date.now() - at) / 1000))
+    await ask("answer", {...answer, age}, {method: "POST", keepalive: true})
+    keep(waiting.filter(({id}) => id !== answer.id))
+  }
+}
+
+// One at a time and in order. The laptop ignores an answer it already has.
+let sending = Promise.resolve()
+const send = () => sending = sending.catch(() => {}).then(sendAll)
+
+function trouble(text) {
+  $("trouble").replaceChildren(icon("off"), make("span", text))
+  $("trouble").hidden = !text
+}
+
+function note(text) {
+  $("note").replaceChildren(icon("star"), make("span", text))
+  $("note").hidden = !text
+}
+
+async function next() {
+  clearTimeout(retryTimer)
+  const mine = ++turn
+  try {
+    await send()
+    if (mine !== turn) return
+    if (clock() - sessionStart >= SESSION) {
+      const {owned} = await ask("recent")
+      if (mine === turn) over("That’s 10 minutes", "Everything else can wait.", owned, "clock")
+      return
+    }
+    const found = await ask("practise", {last})
+    if (mine !== turn) return
+    if (found.type !== "done") return draw(found)
+    if (found.empty) over("Nothing to practise yet", "Look up a word worth learning. It will be here next time.", found.owned, "sprout")
+    else over("All done for now", "", found.owned, "check")
+  } catch {
+    if (mine !== turn) return
+    $("left").disabled = $("right").disabled = true
+    trouble("Can’t reach your laptop. " + (waiting.length ? "Your answer is safe on this phone. " : "") + "Trying again…")
+    retryTimer = setTimeout(next, 3000)
+  }
+}
+
+function over(title, text, owned, picture) {
+  card = null
+  trouble("")
+  $("task").hidden = $("taps").hidden = true
+  $("over").hidden = false
+  $("overIcon").setAttribute("href", "#i-" + picture)
+  $("overTitle").textContent = title
+  $("overText").textContent = text
+  $("tally").replaceChildren(...[["sprout", tally.learn, "new"], ["check", tally.got, "remembered"], ["star", owned, "you own"]]
+    .filter(([name, count]) => count || name === "star")
+    .map(([name, count, label]) => make("div", icon(name), make("b", String(count)), make("small", label))))
+  own(owned)
+  enter($("over"))
+}
+
+const ASKS = {new: ["sprout", "New word"], word: ["bulb", "What does it mean?"], meaning: ["bulb", "Which word is this?"],
+              gap: ["gap", "Which word fits?"], test: ["star", "What does it mean here?"]}
+
+function draw(found) {
+  card = found
+  cardStart = clock()
+  $("left").disabled = $("right").disabled = false
+  trouble("")
+  const {front, cue} = card
+  $("over").hidden = true
+  $("task").hidden = $("taps").hidden = false
+  $("asks").replaceChildren(icon(ASKS[front][0]), ASKS[front][1])
+  $("cue").hidden = !cue
+  if (cue) $("cue").replaceChildren(...(cue.text ? [cue.text] : [cue.before, make("strong", cue.word), cue.after]))
+  fill()
+  reveal(front === "new")
+  enter($("task"))
+  scrollTo(0, 0)
+}
+
+function fill() {
+  $("cardWord").textContent = card.shown
+  $("cardKind").textContent = [card.kind, card.ipa].filter(Boolean).join("  ")
+  $("cardMeaning").textContent = card.meaning
+  $("cardExample").textContent = card.example ? `“${card.example}”` : ""
+  $("compare").hidden = !card.compare
+  if (card.compare) {
+    $("compare").replaceChildren("Compare ", make("strong", card.compare.word), ": " + card.compare.meaning)
+  }
+  $("drop").hidden = !card.drop
+  $("wrong").hidden = !card.others.length
+  $("wrong").open = false
+  $("picks").replaceChildren(...card.others.map(other => {
+    const pick = make("button", other.meaning)
+    pick.type = "button"
+    pick.onclick = () => choose(other)
+    return pick
+  }))
+}
+
+function reveal(yes) {
+  open = yes
+  drawnAt = performance.now()
+  const {front, cue} = card
+  // The question itself: the word, or a cue that must not give the word away.
+  $("answer").hidden = !yes && !!cue
+  $("back").hidden = !yes
+  if (yes && (front === "meaning" || front === "gap")) $("cue").hidden = true
+  $("left").hidden = !yes
+  const isNew = front === "new"
+  $("left").replaceChildren(...(isNew ? [icon("skip"), "Skip"] : [icon("again"), "Not yet"]))
+  $("right").replaceChildren(...(!yes ? [icon("eye"), "Show answer"] : isNew ? [icon("sprout"), "Learn"] : [icon("check"), "Got it"]))
+  $("right").className = yes && !isNew ? "main got" : "main"
+  if (yes && !isNew) enter(cue ? $("answer") : $("back"))
+  $("task").focus({preventScroll: true})
+}
+
+async function choose(other) {
+  const mine = card
+  if (!mine) return
+  if (mine.type === "review") {
+    try {
+      await ask("meaning", {q: mine.word, sense: other.sense}, {method: "POST"})
+    } catch {
+      if (card === mine) trouble("That was not saved. Check that your laptop is awake.")
+      return
+    }
+    if (card !== mine) return
+    trouble("")
+  }
+  const {kind, meaning, example, sense} = mine
+  Object.assign(mine, other, {compare: null,
+    others: mine.others.map(row => row === other ? {kind, meaning, example, sense} : row)})
+  fill()
+}
+
+function answer(choice) {
+  const {asked, word, shown, sense, front} = card
+  // randomUUID is missing on plain http pages, so make an id by hand.
+  const id = [...crypto.getRandomValues(new Uint8Array(12))].map(n => n.toString(16).padStart(2, "0")).join("")
+  const seconds = Math.min(600, Math.round((clock() - cardStart) / 1000))
+  keep([...waiting, {id, q: asked || word, answer: choice, front, sense, seconds, at: Date.now()}])
+  note(front === "test" && choice === "got" ? `You own “${shown}” now.` : "")
+  if (choice in tally) tally[choice]++
+  last = word
+  card = null
+  next()
+}
+
+const tap = action => () => {
+  if (card && performance.now() - drawnAt > TWICE) action()
+}
+$("right").onclick = tap(() => {
+  if (!open) reveal(true)
+  else answer(card.front === "new" ? "learn" : "got")
+})
+$("left").onclick = tap(() => answer(card.front === "new" ? "skip" : "not"))
+$("drop").onclick = tap(() => answer("drop"))
+$("cardSound").onclick = () => card && hear(card, $("cardSound"), () => card, trouble)
+
+// The page behind the card also turns it over: a big target for a thumb.
+$("task").onclick = event => {
+  if (!open && !event.target.closest("button, summary")) $("right").onclick()
+}
+
+// On a laptop: Space or Enter shows the answer, then the arrows choose.
+document.addEventListener("keydown", event => {
+  if (!practising || !card || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+  const own = event.target.closest?.("button, summary")
+  if (!open && !own && (event.key === " " || event.key === "Enter")) $("right").onclick()
+  else if (open && event.key === "ArrowLeft") $("left").onclick()
+  else if (open && event.key === "ArrowRight") $("right").onclick()
+  else return
+  event.preventDefault()
+})
+
+// The bar fills up over the 10 minutes, so no numbers are needed.
+function tick() {
+  $("time").firstElementChild.style.transform = `scaleX(${Math.min(1, (clock() - sessionStart) / SESSION)})`
+}
+setInterval(() => { if (practising && !document.hidden && $("over").hidden) tick() }, 1000)
+
+// The address decides the screen, so the phone's Back button leaves Practise.
+function route() {
+  const wanted = location.hash === "#practise"
+  if (wanted === practising) return
+  practising = wanted
+  $("lookup").hidden = wanted
+  $("practise").hidden = !wanted
+  clearTimeout(retryTimer)
+  turn++
+  card = null
+  if (wanted) {
+    save()
+    clearTimeout(typingTimer)
+    box.blur()
+    last = ""
+    note("")
+    trouble("")
+    $("task").hidden = $("taps").hidden = $("over").hidden = true
+    tally = {learn: 0, got: 0}
+    sessionStart = clock()
+    tick()
+    next()
+  } else {
+    box.value = ""
+    look()
+    box.focus()
+  }
+}
+function leave() {
+  history.replaceState(null, "", base)
+  route()
+}
+$("start").onclick = () => { location.hash = "practise" }
+$("leave").onclick = $("finish").onclick = leave
+addEventListener("hashchange", route)
+
+function longAway() {
+  let left = 0
+  try { left = Number(sessionStorage.getItem("left")) } catch {}
+  return left > 0 && Date.now() - left > AWAY
+}
+
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return save()
+  if (document.hidden) {
+    counted = clock()
+    since = null
+    try { sessionStorage.setItem("left", Date.now()) } catch {}
+    send().catch(() => {})
+    return save()
+  }
+  since = performance.now()
+  if (practising) {
+    if (longAway()) leave()
+    return
+  }
   // Coming back from the book: the next word typed replaces the last one.
   box.focus()
   box.select()
   if (!shown) look()
 })
 addEventListener("pagehide", save)
-look()
+
+// The phone may have closed the page in the middle of a session some time ago.
+if (location.hash && longAway()) history.replaceState(null, "", base)
+if (location.hash === "#practise") route()
+else {
+  look()
+  send().catch(() => {})
+}
 </script>
 </body>
 </html>

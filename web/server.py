@@ -17,12 +17,13 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
-from learning import backup, lemma, store, words
+from learning import backup, lemma, practice, store, words
 from lexcore import LexCore, audio, normalized
 
 PORT = int(os.environ.get("EVERYWORD_PORT") or 8765)
 PAGE = Path(__file__).with_name("page.html")
 ICON = Path(__file__).with_name("icon.svg")
+FONT = Path(__file__).with_name("literata.woff2")
 SOUNDS = {b"Ogg": "audio/ogg", b"RIF": "audio/wav", b"ID3": "audio/mpeg"}
 
 
@@ -46,15 +47,23 @@ class Everyword:
         # The dictionary must stay on one thread. Web requests arrive on many.
         self.thread = ThreadPoolExecutor(1, thread_name_prefix="dictionary")
         self.reader = self.thread.submit(lambda: LexCore(data, use_senses=False)).result()
-        self.entry = lru_cache(maxsize=500)(self._entry)
+        self.entry = lru_cache(maxsize=2000)(self._entry)
         self.entry("dictionary")
 
     def close(self):
         self.thread.submit(self.reader.close).result()
         self.thread.shutdown()
 
-    def _entry(self, query):
-        return self.thread.submit(words.find, self.reader, query).result()
+    def _entry(self, query, sense=""):
+        return self.thread.submit(words.find, self.reader, query, sense).result()
+
+    def card(self, query, sense=""):
+        """Look a word up with everything a flashcard keeps."""
+        return self.thread.submit(words.find, self.reader, query, sense, card=True).result()
+
+    def frequency(self, wanted):
+        """Return how common each word is, on the Zipf scale."""
+        return self.thread.submit(words.frequency, self.reader, wanted).result()
 
     def resolve(self, query):
         """Give the entry a typed word belongs to, so "ran" and "run" count together."""
@@ -69,6 +78,10 @@ class Everyword:
 
     def advised(self, db, found):
         word = found["word"]
+        if stage := practice.stage(db, word):
+            title = "You own this word" if stage == "owned" else "You are learning this word"
+            return dict(found, advice={"worth": True, "title": title, "detail": "", "tap": False,
+                                       "chosen": False, "stage": stage})
         times = store.visits(db, word, including=time.time())
         return dict(found, advice=words.advice(found["facts"], times, store.wanted(db, word)))
 
@@ -91,7 +104,28 @@ class Everyword:
 
     def recent(self):
         with store.connect() as db:
-            return {"words": store.recent(db)}
+            lately = [(word, practice.stage(db, word)) for word in store.recent(db)]
+            owned = practice.owned(db)
+        return {"words": [{"word": word, "meaning": self.entry(word).get("meaning", ""), "stage": stage}
+                          for word, stage in lately], "owned": owned}
+
+    def practise(self, last):
+        with store.connect() as db:
+            return practice.following(db, self, last=last)
+
+    def answer(self, options):
+        """Save one tap from Practise. `age` is how many seconds ago it was made."""
+        age, seconds = (min(int(options.get(name) or 0), limit)
+                        for name, limit in (("age", 30 * practice.DAY), ("seconds", 600)))
+        with store.connect() as db:
+            return {"saved": practice.answer(
+                db, self, options.get("id"), options.get("q"), options.get("answer"),
+                front=options.get("front", "word"), sense=options.get("sense", ""),
+                seconds=max(0, seconds), now=time.time() - max(0, age))}
+
+    def change_meaning(self, word, sense):
+        with store.connect() as db:
+            return {"saved": practice.change_meaning(db, self, word, sense)}
 
     def sound(self, query, laptop_voice):
         """Return a recording, or speech made on the laptop, or None."""
@@ -127,13 +161,13 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         """Keep looked-up words and the key out of the system log."""
 
-    def reply(self, body, kind="application/json", status=200):
+    def reply(self, body, kind="application/json", status=200, cache="no-store"):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
@@ -170,15 +204,23 @@ class Handler(BaseHTTPRequestHandler):
                 return app.save(query),
             if name == "want":
                 return app.want(query, options.get("yes") == "1"),
+            if name == "answer":
+                return app.answer(options),
+            if name == "meaning":
+                return app.change_meaning(query, options.get("sense", "")),
             return None
         if name == "":
             return PAGE.read_bytes(), "text/html; charset=utf-8"
         if name == "icon.svg":
             return ICON.read_bytes(), "image/svg+xml"
+        if name == "literata.woff2":
+            return FONT.read_bytes(), "font/woff2", 200, "private, max-age=31536000"
         if name == "look":
             return app.look(query),
         if name == "recent":
             return app.recent(),
+        if name == "practise":
+            return app.practise(options.get("last", "")),
         if name == "sound" and (payload := app.sound(query, options.get("voice") == "laptop")):
             return payload, SOUNDS.get(payload[:3], "audio/mpeg")
         return None
