@@ -31,6 +31,8 @@ button:active:not(:disabled){transform:scale(.98)}
 .main{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;font-weight:600;background:var(--ink);color:var(--bg)}
 .soft{color:var(--soft);font-size:15px}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+/* The word gets all the space there is. Sized to the word itself, Firefox can round it a hair too narrow and break off the last letter. */
+.head h1{flex:1;min-width:0}
 .meaning{font-size:21px;line-height:1.45;margin-top:14px}
 .example{color:var(--soft);font-size:18px;margin-top:14px;padding-left:14px;border-left:3px solid var(--line)}
 .example:empty{display:none}
