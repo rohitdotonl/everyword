@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Everyword</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffd93b">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141416);--ink:light-dark(#17171a,#f3f1ea);--soft:light-dark(#5a5a60,#b3b1aa);--line:light-dark(#d9d8d2,#3b3b40);--mark:#ffd93b;--blue:light-dark(#2b3fe0,#93a0ff);--serif:Literata,"Noto Serif",Georgia,serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px 18px 40px}
+input{width:100%;font:inherit;font-size:20px;padding:13px 16px;border:2px solid var(--ink);border-radius:14px;background:none;color:inherit}
+input::-webkit-search-cancel-button{display:none}
+button{font:inherit;color:inherit;background:none;border:1.5px solid var(--line);border-radius:12px;padding:8px 14px;min-height:48px;cursor:pointer;text-align:left}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input:focus-visible{outline:0;border-color:var(--blue)}
+h1,.meaning,.example{font-family:var(--serif)}
+h1{font-size:36px;line-height:1.15;margin:0;overflow-wrap:anywhere}
+h2{font-size:16px;color:var(--soft);font-weight:600;margin:28px 0 10px}
+p{margin:0}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:24px}
+#sound{flex:none;width:52px;height:52px;padding:0;display:grid;place-items:center;border-radius:50%;border-color:var(--ink)}
+#sound svg{width:26px;height:26px}
+#sound.busy{opacity:.45}
+.soft{color:var(--soft);font-size:16px}
+.meaning{font-size:21px;line-height:1.42;margin-top:12px}
+.example{font-style:italic;margin-top:14px}
+#advice{display:block;width:100%;margin-top:20px;font-weight:600;border:1.5px dashed var(--soft);padding:11px 14px}
+#advice.worth{background:var(--mark);color:#17171a;border:1.5px solid var(--mark)}
+#advice small{display:block;font-size:15px;font-weight:400}
+#advice:disabled{cursor:default;opacity:1}
+details{margin-top:22px;border-top:1.5px solid var(--line);padding-top:6px}
+summary{padding:10px 0;cursor:pointer;color:var(--soft)}
+ol{margin:0;padding-left:24px}
+li{margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+#message{margin-top:24px}
+.old{opacity:.4}
+</style>
+</head>
+<body>
+<main>
+<form id="form" action="#" role="search">
+<input id="box" type="search" enterkeyhint="search" aria-label="Type or say a word" placeholder="Type or say a word" autofocus autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80">
+</form>
+<p id="message" role="status" hidden></p>
+<article id="entry" hidden>
+<p id="closest" class="soft" hidden></p>
+<div class="head"><h1 id="word"></h1>
+<button id="sound" type="button" aria-label="Hear it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg></button></div>
+<p id="kind" class="soft"></p>
+<p id="meaning" class="meaning"></p>
+<p id="example" class="example"></p>
+<button id="advice" type="button"></button>
+<details id="more"><summary>Other meanings</summary><ol id="others"></ol></details>
+</article>
+<section id="chips" hidden><h2 id="chipsTitle"></h2><div id="chipList" class="chips"></div></section>
+</main>
+<script>
+"use strict"
+const $ = id => document.getElementById(id)
+const base = location.pathname.replace(/\/?$/, "/")
+const box = $("box")
+const TYPING = 220    // wait this long after a key before looking up
+const SETTLED = 2000  // a word left on screen this long counts as looked up
+let shown = null      // the entry on screen
+let unsaved = ""      // typed text whose lookup is not saved yet
+let typingTimer, savingTimer, request
+
+const address = (name, options) => base + name + "?" + new URLSearchParams(options)
+
+async function ask(name, options = {}, init = {}) {
+  const limit = AbortSignal.timeout(8000)
+  const signal = init.signal ? AbortSignal.any([init.signal, limit]) : limit
+  const answer = await fetch(address(name, options), {...init, signal})
+  if (!answer.ok) throw new Error(answer.status)
+  return answer.json()
+}
+
+function say(text) {
+  $("message").textContent = text
+  $("message").hidden = !text
+}
+
+function chips(title, words) {
+  $("chips").hidden = !words.length
+  $("chipsTitle").textContent = title
+  $("chipList").replaceChildren(...words.map(word => {
+    const chip = document.createElement("button")
+    chip.type = "button"
+    chip.textContent = word
+    chip.onclick = () => { box.value = word; look() }
+    return chip
+  }))
+}
+
+function save() {
+  clearTimeout(savingTimer)
+  if (!unsaved) return
+  const word = unsaved
+  unsaved = ""
+  // keepalive lets this finish even when the page is being closed.
+  fetch(address("save", {q: word}), {method: "POST", keepalive: true})
+    .then(answer => { if (!answer.ok) throw new Error(answer.status) })
+    .catch(() => { if (!unsaved && box.value.trim() === word) unsaved = word })
+}
+
+function advise({worth, title, detail, tap}) {
+  const button = $("advice")
+  button.className = worth ? "worth" : ""
+  button.disabled = !tap
+  const small = document.createElement("small")
+  small.textContent = detail
+  button.replaceChildren(title, ...(detail ? [small] : []))
+}
+
+function show(entry) {
+  shown = entry
+  $("entry").classList.remove("old")
+  $("entry").hidden = false
+  $("closest").hidden = !entry.closest
+  $("closest").textContent = entry.closest ? "Closest match" : ""
+  $("word").textContent = entry.shown
+  $("kind").textContent = [entry.kind, entry.ipa].filter(Boolean).join("  ")
+  $("meaning").textContent = entry.meaning
+  $("example").textContent = entry.example ? `“${entry.example}”` : ""
+  $("others").replaceChildren(...entry.others.map(({kind, meaning}) => {
+    const row = document.createElement("li"), label = document.createElement("span")
+    label.className = "soft"
+    label.textContent = kind + "  "
+    row.append(label, meaning)
+    return row
+  }))
+  $("more").hidden = !entry.others.length
+  $("more").open = false
+  advise(entry.advice)
+}
+
+async function look() {
+  clearTimeout(typingTimer)
+  clearTimeout(savingTimer)
+  request?.abort()
+  unsaved = ""
+  const typed = box.value.trim()
+  if (!typed) return home()
+  const mine = request = new AbortController()
+  $("entry").classList.add("old")
+  try {
+    const entry = await ask("look", {q: typed}, {signal: mine.signal})
+    if (mine !== request) return
+    say("")
+    if (!entry.word) {
+      shown = null
+      $("entry").hidden = true
+      if (!entry.suggestions.length) say("Not in the dictionary. Check the spelling.")
+      return chips("Did you mean", entry.suggestions)
+    }
+    chips("", [])
+    show(entry)
+    unsaved = typed
+    savingTimer = setTimeout(save, SETTLED)
+  } catch {
+    if (mine !== request) return
+    shown = null
+    $("entry").hidden = true
+    chips("", [])
+    say("Can’t reach your laptop. Check that it is awake and on the same Wi-Fi. Trying again…")
+    typingTimer = setTimeout(look, 3000)
+  }
+}
+
+async function home() {
+  const mine = request = new AbortController()
+  shown = null
+  $("entry").hidden = true
+  say("")
+  chips("", [])
+  try {
+    const {words} = await ask("recent", {}, {signal: mine.signal})
+    if (mine === request) chips("Looked up lately", words)
+  } catch {
+    if (mine === request) say("Can’t reach your laptop. Check that it is awake and on the same Wi-Fi.")
+  }
+}
+
+function phoneVoice(word) {
+  return new Promise((resolve, reject) => {
+    if (!("speechSynthesis" in window)) return reject(new Error("no voice"))
+    const speech = new SpeechSynthesisUtterance(word)
+    speech.lang = "en-GB"
+    // Some phones have no voice and never say so. Give up if nothing starts.
+    const timer = setTimeout(() => { speechSynthesis.cancel(); reject(new Error("silent")) }, 2500)
+    speech.onstart = () => { clearTimeout(timer); resolve() }
+    speech.onerror = () => { clearTimeout(timer); reject(new Error("failed")) }
+    speechSynthesis.cancel()
+    speechSynthesis.speak(speech)
+  })
+}
+
+const player = new Audio()
+function play(options) {
+  player.src = address("sound", options)
+  return player.play()
+}
+
+$("sound").onclick = async () => {
+  const entry = shown
+  if (!entry) return
+  $("sound").classList.add("busy")
+  try {
+    // Best first: a person's recording, then the phone's voice, then the laptop's.
+    const ways = [() => phoneVoice(entry.shown), () => play({q: entry.word, voice: "laptop"})]
+    if (entry.recorded) ways.unshift(() => play({q: entry.word}))
+    for (const way of ways) {
+      try { await way(); return } catch { if (shown !== entry) return }
+    }
+    say("No sound is available for this word.")
+  } finally {
+    $("sound").classList.remove("busy")
+  }
+}
+
+$("advice").onclick = async () => {
+  const entry = shown
+  if (!entry) return
+  try {
+    const {advice} = await ask("want", {q: entry.word, yes: entry.advice.chosen ? 0 : 1}, {method: "POST"})
+    entry.advice = advice
+    if (shown === entry) advise(advice)
+  } catch {
+    say("That was not saved. Check that your laptop is awake.")
+  }
+}
+
+box.oninput = () => {
+  clearTimeout(typingTimer)
+  clearTimeout(savingTimer)
+  unsaved = ""
+  typingTimer = setTimeout(look, TYPING)
+}
+$("form").onsubmit = async event => {
+  event.preventDefault()
+  box.blur()  // hides the keyboard, so the whole meaning is visible
+  await look()
+  save()
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return save()
+  // Coming back from the book: the next word typed replaces the last one.
+  box.focus()
+  box.select()
+  if (!shown) look()
+})
+addEventListener("pagehide", save)
+look()
+</script>
+</body>
+</html>

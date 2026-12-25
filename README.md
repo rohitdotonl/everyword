@@ -1,3 +1,50 @@
 # Everyword
 
-A personal vocabulary app. The full plan is in [everyword-handoff.md](everyword-handoff.md).
+Look up a word on your phone while you read. Everyword shows the main meaning, says if the word is worth learning, and remembers every word you looked up.
+
+It runs on your laptop, so the laptop must be awake and on the same Wi-Fi as your phone. The full plan is in [everyword-handoff.md](everyword-handoff.md). This is step 1 of it: phone lookup.
+
+## Install
+
+Run this on the laptop:
+
+```sh
+gh repo clone rohitdotonl/everyword ~/everyword && ~/everyword/install.sh
+```
+
+It uses the dictionary Lemma already installed. Without one, it downloads and builds it, which takes about 10 minutes. It may ask for your password once, to let your phone through the laptop's firewall (the part that blocks other devices). From then on Everyword starts by itself.
+
+## Open it on your phone
+
+1. The installer ends with a square code. Scan it with the phone's camera and open the link in Firefox.
+2. In Firefox, open the ⋮ menu and choose **Add to Home screen**.
+
+To see the code again, run `everyword link`. The link contains a private key, so do not share it.
+
+## Use it
+
+- Type a word, or say it with the microphone on your phone's keyboard. The meaning appears by itself.
+- The word is saved once it has been on screen for 2 seconds, or when you leave the page.
+- **Worth learning** means it can become a flashcard in step 2. **Just look it up** means it is rare, old-fashioned or specialist. Tap that note to learn it anyway. It also changes by itself the third time you look the word up.
+- The round button plays a recording if there is one, and otherwise uses your phone's own voice. Recordings need the internet. Everything else works without it.
+
+## Commands on the laptop
+
+| Command | What it does |
+| --- | --- |
+| `everyword link` | Shows the code for your phone |
+| `everyword status` | Checks that it is running, and counts words and backups |
+| `everyword update` | Gets the newest version. You never have to |
+| `everyword restore` | Puts back the newest backup. Add a date, such as `2027-01-31`, for an older one |
+
+## Your words and backups
+
+Your words are in `~/.local/share/everyword`, outside this repository. A backup is made every day the laptop is on, in the `backups` folder there. The last 30 are kept, and then one a month for two years. They are on the same laptop, so they protect against mistakes and damaged files, not against losing the laptop.
+
+Words and bookmarks from Lemma are copied in when Everyword starts, and every hour after that. Lemma itself is not changed.
+
+## If the phone cannot connect
+
+1. Check that the laptop is awake and both are on the same Wi-Fi. Guest Wi-Fi often stops devices from seeing each other.
+2. Run `everyword link` and try the second address it prints.
+3. Run `~/everyword/install.sh` again. It repairs the usual problems.
