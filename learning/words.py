@@ -43,8 +43,8 @@ def choose(word, groups, extra, common):
     """Pick the main meaning of a word looked up without a sentence.
 
     LexCore orders common words well. For uncommon ones it can lead with an odd
-    meaning, such as a shark for "squalid". Keep its choice when WordNet knows that
-    meaning too. Otherwise look for one that WordNet lists first, or borrow its wording.
+    meaning, such as a shark for "squalid". Keep its choice when WordNet or the
+    learner's dictionary knows that meaning too. Otherwise look for one that WordNet lists first, or borrow its wording.
     """
     group, sense = groups[0], groups[0]["senses"][0]
     wordnet = [row for row in extra if row[0] == "wn"]
@@ -63,7 +63,7 @@ def choose(word, groups, extra, common):
     if not rows:
         return group, sense, None
     known = set().union(*(stems(row[2]) for row in rows))
-    if ordinary(sense) and known & stems(sense["definition"]):
+    if ordinary(sense) and (sense.get("learnerDefinition") or known & stems(sense["definition"])):
         return group, sense, None
     for sense in group["senses"]:
         if ordinary(sense) and stems(rows[0][2]) & stems(sense["definition"]):

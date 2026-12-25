@@ -45,7 +45,7 @@ class RealWords(unittest.TestCase):
         self.assertEqual({word: self.find(word)["kind"] for word in KINDS}, KINDS)
 
     def test_reported_meanings(self):
-        for word, clue in (("scruple", "hesita"), ("poignant", "affect"), ("dearth", "insuffic"),
+        for word, clue in (("scruple", "hesita"), ("poignant", "affect"), ("dearth", "insuffic"), ("banal", "boring"),
                            ("ran", "foot"), ("give up", "stop")):
             self.assertIn(clue, self.find(word)["meaning"].lower(), word)
 
