@@ -2,7 +2,7 @@
 
 Look up a word on your phone or laptop while you read. Everyword shows the main meaning, says if the word is worth learning, and remembers every word you looked up.
 
-It runs on your laptop, so the laptop must be awake and on the same Wi-Fi as your phone. The full plan is in [everyword-handoff.md](everyword-handoff.md). Steps 1 to 3 of it are here: phone lookup, Practise and the Omarchy panel. Kindle import comes in V2.
+It starts on your laptop, where the laptop must be awake and on the same Wi-Fi as your phone. After you move it to the cloud (a computer that is always on, which you rent), your phone works anywhere. The full plan is in [everyword-handoff.md](everyword-handoff.md). Steps 1 to 3 of it are here: phone lookup, Practise and the Omarchy panel. Kindle import comes in V2.
 
 ## Install
 
@@ -14,7 +14,34 @@ gh repo clone rohitdotonl/everyword ~/everyword && ~/everyword/install.sh
 
 It uses the dictionary Lemma already installed. Without one, it downloads and builds it, which takes about 10 minutes. It may ask for your password once, to let your phone through the laptop's firewall (the part that blocks other devices). From then on Everyword starts by itself.
 
+## Move to the cloud
+
+This uses [Render](https://render.com), a service that runs programs for you. It costs about $7.25 a month (December 2026). Your laptop keeps working as before until the last step has checked everything.
+
+1. Open [this setup page](https://dashboard.render.com/blueprint/new?repo=https://github.com/rohitdotonl/everyword), let Render see the `everyword` repository, and press **Deploy Blueprint**. This starts the cost.
+2. When it is live, open **everyword** in Render. Copy its address, which ends in `.onrender.com`. Under **Environment**, copy the value of `EVERYWORD_KEY`. Treat it like a password.
+3. On the laptop, run the two lines below and paste the key when asked. The first time takes a few minutes, because the laptop sends the dictionary.
+
+```sh
+everyword update
+everyword cloud https://YOUR-ADDRESS.onrender.com
+```
+
+4. Scan the code it shows with your phone. The phone then stays signed in.
+
+What changes:
+
+- The panel still works without the internet. What you look up there is sent when the laptop is online again. Practise needs the internet.
+- A word from the phone appears in the panel within about a minute, and the other way round within seconds.
+- To sign in another phone or browser, run `everyword link`. Each code works once, for 10 minutes.
+- **If you lose your phone:** in Render, change `EVERYWORD_KEY` to a new long password, then run `everyword cloud ADDRESS` again with the new key. That signs every phone out.
+- **On a new laptop:** install Everyword, then run `everyword cloud ADDRESS`. Your words come back from the cloud.
+- **To go back to the laptop only:** run `everyword cloud --off`, then `everyword link`. Delete the service in Render to stop paying.
+- Render updates itself after a change reaches `main` and the tests pass.
+
 ## Open it on your phone
+
+These steps are for the laptop alone, without the cloud.
 
 1. The installer ends with a square code. Scan it with the phone's camera and open the link in Firefox.
 2. In Firefox, open the ⋮ menu and choose **Add to Home screen**.
@@ -74,17 +101,22 @@ o.bind("SUPER + CTRL + SHIFT + J", "Look up selected word", "omarchy-shell every
 | Command | What it does |
 | --- | --- |
 | `everyword link` | Shows the code for your phone |
+| `everyword cloud ADDRESS` | Moves to the cloud, or repairs the connection |
 | `everyword status` | Checks that it is running, and counts words and backups |
 | `everyword update` | Gets the newest version. You never have to |
 | `everyword restore` | Puts back the newest backup. Add a date, such as `2027-01-31`, for an older one |
 
 ## Your words and backups
 
-Your words are in `~/.local/share/everyword`, outside this repository. A backup is made every day the laptop is on, in the `backups` folder there. The last 30 are kept, and then one a month for two years. They are on the same laptop, so they protect against mistakes and damaged files, not against losing the laptop.
+Your words are in `~/.local/share/everyword`, outside this repository. A backup is made every day the laptop is on, in the `backups` folder there. The last 30 are kept, and then one a month for two years. Without the cloud they are all on the same laptop, so they protect against mistakes and damaged files, not against losing the laptop.
+
+With the cloud, your words are in both places, each with its own daily backups. Render also copies its whole disk every day and keeps 7 days. If the cloud ever loses words, the laptop notices, keeps its own, and says so in `everyword status`.
 
 Words and bookmarks from Lemma are copied in when Everyword starts, and every hour after that. Lemma itself is not changed, and both panels can be on the bar. A word you remove in Everyword does not come back from Lemma unless you look it up there again.
 
 ## If the phone cannot connect
+
+In the cloud, check the phone's internet, then run `everyword status` on the laptop. Without the cloud:
 
 1. Check that the laptop is awake and both are on the same Wi-Fi. Guest Wi-Fi often stops devices from seeing each other.
 2. Run `everyword link` and try the second address it prints.
