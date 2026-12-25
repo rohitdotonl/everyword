@@ -18,6 +18,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python3 -m unittest discover -s tests
+      - run: node --test tests/*.js
       - name: Dictionary tests
         env:
           DICTIONARY_DATA: ${{ github.workspace }}/.test-data
@@ -39,3 +40,4 @@ jobs:
           key: dictionary-${{ hashFiles('dictionary/builders/**', 'dictionary/engine/**') }}
       - run: python3 dictionary/prepare.py
       - run: python3 -m unittest discover -s tests -p test_real_words.py -v
+      - run: python3 -m unittest discover -s tests -p test_panel.py -v

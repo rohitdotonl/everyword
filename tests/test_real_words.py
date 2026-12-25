@@ -5,7 +5,7 @@ import unittest
 
 import support  # Makes the project's folders importable.
 from learning import practice, words
-from lexcore import LexCore, data_path
+from lexcore import LexCore
 
 WORTH = """wistful brusque sullen lurch ephemeral furtive languid gaunt morose petulant taciturn sardonic
 garrulous truculent querulous insouciant pernicious obsequious sycophant squalid dour deft glib quell cower
@@ -18,15 +18,7 @@ KINDS = {"squalid": "adjective", "dour": "adjective", "glib": "adjective", "reca
          "cajole": "verb", "slay": "verb", "balk": "verb", "wistful": "adjective", "quire": "noun"}
 
 
-def full_dictionary():
-    try:
-        with LexCore(data_path(), use_senses=False) as reader:
-            return reader.data_profile == "enriched"
-    except Exception:
-        return False
-
-
-@unittest.skipUnless(full_dictionary(), "needs the full dictionary")
+@unittest.skipUnless(support.FULL, "needs the full dictionary")
 class RealWords(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

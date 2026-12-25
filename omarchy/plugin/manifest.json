@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "everyword.panel",
+  "name": "Everyword",
+  "version": "",
+  "author": "Rohit Kumar",
+  "description": "Look words up and keep them with the ones from your phone",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Everyword",
+    "description": "Look up English words and phrases",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
