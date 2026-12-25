@@ -24,6 +24,27 @@ jobs:
           DICTIONARY_DATA: ${{ github.workspace }}/.test-data
           PYTHONPATH: dictionary/engine:dictionary
         run: python3 dictionary/tests/sample.py "$DICTIONARY_DATA" && python3 -m unittest discover -s dictionary/tests
+  cloud:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: full  # It leaves the dictionary in the cache
+    env:
+      DICTIONARY_DATA: ${{ github.workspace }}/.test-data
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v5
+        with:
+          path: .test-data
+          key: dictionary-${{ hashFiles('dictionary/builders/**', 'dictionary/engine/**') }}
+          fail-on-cache-miss: true
+      # As much memory and processor as the smallest computer on Render has.
+      - run: docker build -t everyword . && docker run -d --name everyword --memory=512m --memory-swap=512m --cpus=0.5 -p 10000:10000 -e EVERYWORD_KEY=${{ github.sha }} everyword
+      - run: python3 tests/try_cloud.py http://127.0.0.1:10000 ${{ github.sha }}
+      - run: docker exec everyword sh -c 'date; grep VmHWM /proc/1/status; du -sh /data'
+      - if: always()
+        run: docker logs everyword
   full:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

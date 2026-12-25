@@ -1,0 +1,25 @@
+# What Render, the cloud service, sets up. Changes here take effect when they reach main.
+services:
+  - type: web
+    name: everyword
+    runtime: docker
+    region: singapore  # The nearest to India
+    plan: 0.5c-512mb
+    branch: main
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass  # Update by itself, but only after the tests pass
+    buildFilter:
+      paths:
+        - Dockerfile
+        - dictionary/engine/**
+        - learning/**
+        - web/**
+    envVars:
+      - key: EVERYWORD_KEY
+        generateValue: true
+      - key: PORT
+        value: "10000"
+    disk:
+      name: words
+      mountPath: /data
+      sizeGB: 1

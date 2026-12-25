@@ -3,12 +3,15 @@
 Every lookup is kept as its own row, so later steps can work from the full history.
 """
 from contextlib import closing, contextmanager
+from functools import wraps
+import json
 import os
 from pathlib import Path
 import sqlite3
 import time
+from uuid import uuid4
 
-VERSION = 3
+VERSION = 4
 # Looking at the same word again within this time is one visit, not a new one.
 VISIT_GAP = 10 * 60
 # A longer spelling this soon after a shorter one means the first was half-typed.
@@ -71,7 +74,19 @@ STEPS = (
     );
     CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
     """,
+    """
+    CREATE TABLE IF NOT EXISTS changes (    -- on the laptop: what the cloud has not confirmed yet
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,          -- the function below that made the change
+        details TEXT NOT NULL,       -- what it was given, as JSON
+        changed_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS received (   -- in the cloud: changes already made, so sending twice saves once
+        id TEXT PRIMARY KEY
+    );
+    """,
 )
+SHARED = {}  # The changes a laptop can send to the cloud, by name.
 
 
 def folder():
@@ -98,12 +113,31 @@ def connect():
         yield db
 
 
-def record(db, word, query, *, source="phone", now=None):
+def cloud_file():
+    """Where this laptop keeps the cloud's address and key. It exists only while the cloud is in use."""
+    return folder() / "cloud.json"
+
+
+def shared(change):
+    """Mark a change that the laptop also sends to the cloud. It waits in the file until the cloud has it."""
+    SHARED[change.__name__] = change
+
+    @wraps(change)
+    def make(db, *details, now=None, **named):
+        now = int(time.time() if now is None else now)
+        change(db, *details, now=now, **named)
+        if cloud_file().exists():
+            db.execute("INSERT INTO changes VALUES (?,?,?,?)",
+                       (uuid4().hex, change.__name__, json.dumps([details, named]), now))
+    return make
+
+
+@shared
+def record(db, word, query, *, source="phone", now):
     """Save one lookup, replacing the half-typed word it grew out of.
 
     The phone looks words up while you type. The laptop waits for Enter, so nothing there is half-typed.
     """
-    now = int(time.time() if now is None else now)
     last = db.execute("SELECT id, query, looked_up, source FROM lookups ORDER BY id DESC LIMIT 1").fetchone()
     if source == "phone" and last and last[3] == source and now - last[2] <= TYPING_GAP and query != last[1] and query.startswith(last[1]):
         db.execute("DELETE FROM lookups WHERE id=?", (last[0],))
@@ -140,30 +174,34 @@ def wanted(db, word):
     return db.execute("SELECT 1 FROM wanted WHERE word=?", (word,)).fetchone() is not None
 
 
-def want(db, word, yes, *, now=None):
+@shared
+def want(db, word, yes, *, now):
     if yes:
-        db.execute("INSERT OR IGNORE INTO wanted VALUES (?,?)", (word, int(time.time() if now is None else now)))
+        db.execute("INSERT OR IGNORE INTO wanted VALUES (?,?)", (word, now))
     else:
         db.execute("DELETE FROM wanted WHERE word=?", (word,))
 
 
-def forget(db, word=None, *, now=None):
-    """Remove one word from the history, or every word. Bookmarks and cards stay."""
-    chosen, values = ("", ()) if word is None else (" WHERE word=?", (word,))
-    db.execute(f"DELETE FROM lookups{chosen}", values)
-    db.execute(f"DELETE FROM readings{chosen}", values)
+@shared
+def forget(db, word=None, *, now):
+    """Remove one word from the history, or every word. Bookmarks and cards stay.
+
+    Lookups made after `now` stay too: this can reach the cloud long after it was asked for.
+    """
+    chosen, values = ("", ()) if word is None else (" AND word=?", (word,))
+    db.execute(f"DELETE FROM lookups WHERE looked_up <= ?{chosen}", (now, *values))
+    db.execute(f"DELETE FROM readings WHERE read_at <= ?{chosen}", (now, *values))
     note_removal(db, "lookup", word or "", now)
 
 
-def note_reading(db, word, sense, *, now=None):
+@shared
+def note_reading(db, word, sense, *, now):
     """Remember which meaning a sentence pointed to, for the word's flashcard."""
-    db.execute("INSERT OR REPLACE INTO readings VALUES (?,?,?)",
-               (word, sense, int(time.time() if now is None else now)))
+    db.execute("INSERT OR REPLACE INTO readings VALUES (?,?,?)", (word, sense, now))
 
 
-def note_removal(db, kind, word, now=None):
-    db.execute("INSERT OR REPLACE INTO removed VALUES (?,?,?)",
-               (kind, word, int(time.time() if now is None else now)))
+def note_removal(db, kind, word, now):
+    db.execute("INSERT OR REPLACE INTO removed VALUES (?,?,?)", (kind, word, now))
 
 
 def removals(db, kind):
@@ -183,18 +221,19 @@ def bookmarked(db, word):
     return db.execute("SELECT 1 FROM bookmarks WHERE word=?", (word,)).fetchone() is not None
 
 
-def bookmark(db, word, sense=None, spelling=None, *, now=None):
+@shared
+def bookmark(db, word, sense=None, spelling=None, *, now):
     """Bookmark a word. One that is already there keeps its meaning."""
-    db.execute("INSERT OR IGNORE INTO bookmarks VALUES (?,?,?)",
-               (word, sense, int(time.time() if now is None else now)))
+    db.execute("INSERT OR IGNORE INTO bookmarks VALUES (?,?,?)", (word, sense, now))
     if spelling and spelling != word:
         db.execute("INSERT OR IGNORE INTO spellings SELECT word, ? FROM bookmarks WHERE word=? AND sense_id IS ?",
                    (spelling, word, sense))
 
 
-def remove_bookmark(db, word, *, now=None):
-    db.execute("DELETE FROM bookmarks WHERE word=?", (word,))
-    db.execute("DELETE FROM spellings WHERE word=?", (word,))
+@shared
+def remove_bookmark(db, word, *, now):
+    db.execute("DELETE FROM bookmarks WHERE word=? AND saved_at <= ?", (word, now))
+    db.execute("DELETE FROM spellings WHERE word NOT IN (SELECT word FROM bookmarks)")
     note_removal(db, "bookmark", word, now)
 
 
@@ -203,5 +242,6 @@ def setting(db, name, default):
     return row[0] if row else default
 
 
-def change_setting(db, name, value):
+@shared
+def change_setting(db, name, value, *, now):
     db.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", (name, value))

@@ -1,5 +1,6 @@
 """Everyword on this laptop: install, start, connect a phone, update, back up, restore."""
 import argparse
+from getpass import getpass
 import os
 from pathlib import Path
 import shutil
@@ -8,20 +9,22 @@ import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(ROOT / "dictionary/engine")]
 
-from learning import backup, store
+from learning import backup, store, sync
 from omarchy import client
+from web import link as clouds
 from web import qrcodegen, server
 from web.server import SERVICE
 
 PANEL_ID = "everyword.panel"
 UFW_SETTINGS = Path("/etc/ufw/ufw.conf")
 UNIT = """[Unit]
-Description=Everyword phone page
+Description=Everyword
 
 [Service]
 ExecStart="{python}" "{script}" serve
@@ -66,6 +69,13 @@ def draw(text):
 
 
 def link():
+    if cloud := clouds.Cloud.saved():
+        address = cloud.sign_in()
+        print("\nScan this with your phone's camera and open it in Firefox:\n")
+        draw(address)
+        print(f"\n  {address}\n")
+        print("It signs in one phone or browser, once, in the next 10 minutes. For another one, run this again.")
+        return
     here = lan_address()
     name = server.address(socket.gethostname().split(".")[0] + ".local") if announces_name() else None
     number = server.address(here) if here else None
@@ -111,12 +121,18 @@ def install():
     run("systemctl", "--user", "daemon-reload")
     run("systemctl", "--user", "enable", "--quiet", SERVICE)
     run("systemctl", "--user", "restart", SERVICE)
-    if not server.wait_until_healthy():
+    in_cloud = store.cloud_file().exists()
+    if not (running() if in_cloud else server.wait_until_healthy()):
         raise SystemExit(f"Everyword did not start. To see why: journalctl --user -u {SERVICE} -n 20")
     print("Everyword: running, and it starts by itself when you log in")
     install_panel()
-    open_firewall()
-    link()
+    if not in_cloud:  # Phones on the Wi-Fi connect to this laptop.
+        open_firewall()
+        link()
+
+
+def running():
+    return subprocess.run(["systemctl", "--user", "is-active", "--quiet", SERVICE]).returncode == 0
 
 
 def install_panel():
@@ -154,17 +170,75 @@ def update():
     os.execv(sys.executable, [sys.executable, str(ROOT / "everyword.py"), "install"])
 
 
+def cloud(address=None, keep=None, off=False):
+    """Move to the cloud, repair the connection, or come back to the laptop."""
+    saved = clouds.Cloud.saved()
+    if off:
+        if not saved:
+            raise SystemExit("Everyword is on this laptop already.")
+        saved.sync()  # Bring the newest words here first, or stop.
+        run("systemctl", "--user", "stop", SERVICE)
+        try:
+            store.cloud_file().unlink()
+        finally:
+            run("systemctl", "--user", "start", SERVICE)
+        print("Everyword is on this laptop again, with all your words. To connect your phone: everyword link\n"
+              "The cloud still has its copy, but it is no longer kept up to date.")
+        return
+    if address:
+        there = clouds.Cloud(clouds.check_address(address), getpass("Paste the key (it stays invisible), then Enter: ").strip())
+    elif saved:
+        there = saved
+    else:
+        raise SystemExit("Add the address of your cloud, such as: everyword cloud https://everyword-abcd.onrender.com")
+    there.hello()
+    print("Sending the dictionary. This is needed once, and takes a few minutes")
+    there.send_dictionary(lambda done: print(f"\r  {done:.0%}", end="", flush=True))
+    print("\r  done")
+    if saved and saved.address == there.address and not keep:
+        there.remember()
+        there.sync()
+        print("The cloud and this laptop have the same words")
+    else:
+        run("systemctl", "--user", "stop", SERVICE)
+        try:
+            kept = clouds.move_in(there, keep)
+        finally:
+            run("systemctl", "--user", "start", SERVICE)
+        print("Your words are in the cloud. Every row was compared and is the same" if kept == "laptop"
+              else "This laptop now has the words from the cloud")
+        print(f"A copy from before is in {backup.folder() / 'before-cloud.sqlite3'}")
+    run("systemctl", "--user", "restart", SERVICE)  # So it uses the key given just now.
+    link()
+
+
 def restore(name):
+    cloud = clouds.Cloud.saved()
+    if cloud:
+        cloud.sync()  # So the copy kept from before is complete. Without the cloud, stop here.
     run("systemctl", "--user", "stop", SERVICE)
     try:
         print(f"Restored {backup.restore(name)}")
+        if cloud:
+            with store.connect() as db:
+                db.execute("DELETE FROM changes")  # From before the restore.
+            cloud.give()
+            print("The cloud has the same words now")
         print(f"The words from before are kept in {backup.folder() / 'before-restore.sqlite3'}")
     finally:
         run("systemctl", "--user", "start", SERVICE)
 
 
 def status():
-    print("Phone page:", "running" if server.healthy() else "NOT running. Try: everyword update")
+    if cloud := clouds.Cloud.saved():
+        print("Laptop:", "running" if running() else "NOT running. Try: everyword update")
+        try:
+            cloud.sync()
+            print(f"Cloud: connected, and it has the same words as this laptop, at {cloud.address}")
+        except (clouds.Unreachable, sync.Refused) as error:
+            print(f"Cloud: NOT up to date. {error}\n  Changes waiting on this laptop: {len(sync.waiting())}")
+    else:
+        print("Phone page:", "running" if server.healthy() else "NOT running. Try: everyword update")
     try:
         with store.connect() as db:
             total, words = db.execute("SELECT count(*), count(DISTINCT word) FROM lookups").fetchone()
@@ -175,6 +249,22 @@ def status():
     print(f"Backups: {len(copies)}, newest {copies[-1].stem if copies else 'none yet'}, in {backup.folder()}")
 
 
+def serve():
+    """Run the phone page, or keep up with the cloud when that is in use."""
+    cloud = clouds.Cloud.saved()
+    if not cloud:
+        return server.serve()
+    app = server.Everyword()
+
+    def every_hour():
+        while True:
+            app.housekeeping()
+            time.sleep(3600)
+
+    threading.Thread(target=every_hour, daemon=True).start()
+    clouds.follow(cloud)
+
+
 def main():
     if sys.argv[1:2] == ["panel"]:  # Used by the Omarchy panel. Its words can start with a dash.
         raise SystemExit(client.main(sys.argv[2:]))
@@ -182,16 +272,23 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True, metavar="action")
     for name, text in (("link", "show the code that opens Everyword on your phone"),
                        ("status", "check that everything is working"),
+                       ("cloud", "move to the cloud, so the phone works when the laptop is off"),
                        ("update", "get the newest version"),
                        ("restore", "put back a backup"),
                        ("install", "set everything up, and repair it if needed"),
-                       ("serve", "run the phone page (the laptop does this by itself)")):
+                       ("serve", "keep Everyword running (the laptop does this by itself)")):
         action = actions.add_parser(name, help=text)
         if name == "restore":
             action.add_argument("date", nargs="?", help="such as 2027-01-31. The newest if left out")
+        if name == "cloud":
+            action.add_argument("address", nargs="?", help="such as https://everyword-abcd.onrender.com")
+            action.add_argument("--keep", choices=("cloud", "laptop"), help="whose words to keep, when both have some")
+            action.add_argument("--off", action="store_true", help="go back to using only this laptop")
     args = parser.parse_args()
     if args.action == "serve":
-        server.serve()
+        serve()
+    elif args.action == "cloud":
+        cloud(args.address, args.keep, args.off)
     elif args.action == "restore":
         restore(args.date)
     else:
@@ -201,5 +298,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except (clouds.Unreachable, sync.Refused) as error:
+        raise SystemExit(str(error)) from error
     except subprocess.CalledProcessError as error:
         raise SystemExit(f"This step failed: {' '.join(map(str, error.cmd))}") from error

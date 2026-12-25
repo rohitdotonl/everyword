@@ -43,7 +43,8 @@ def copy(db, resolve, path=None):
     found = [(resolve(query) or query, query, moment) for query, moment in lookups if (query, moment) not in known]
     removed = store.removals(db, "lookup")
     found = [row for row in found if not removed(row[0], row[2])]
-    db.executemany("INSERT INTO lookups(word, query, looked_up, source) VALUES (?,?,?,'lemma')", found)
+    for word, query, moment in found:
+        store.record(db, word, query, source="lemma", now=moment)
     removed = store.removals(db, "bookmark")
     for word, sense, moment, spelling in bookmarks:
         if not removed(word, moment):

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#141416" media="(prefers-color-scheme:dark)">
 <link rel="icon" href="icon.svg">
 <style>
-/* Literata, SIL Open Font License 1.1. Served by the laptop, so it works without the internet. */
+/* Literata, SIL Open Font License 1.1. Served by Everyword itself, so it works without the internet. */
 @font-face{font-family:Literata;src:url(literata.woff2) format("woff2");font-weight:200 900;font-display:swap}
 /* Yellow is a highlighter pen: it marks the word, and nothing else that you tap. */
 :root{color-scheme:light dark;--bg:light-dark(#fff,#141416);--ink:light-dark(#17171a,#f3f1ea);--soft:light-dark(#5a5a60,#b3b1aa);--line:light-dark(#dcdbd6,#3b3b40);--fill:light-dark(#f4f3ef,#212125);--pen:light-dark(#ffe15c,#7a6200);--bar:#ffd93b;--good:light-dark(#176b3a,#8fdcab);--good-fill:light-dark(#dcf3e3,#1b3d29);--blue:light-dark(#2b3fe0,#93a0ff);--serif:Literata,"Noto Serif",Georgia,serif}
@@ -185,6 +185,10 @@ button:active:not(:disabled){transform:scale(.98)}
 <script>
 "use strict"
 const $ = id => document.getElementById(id)
+// In the cloud, the server adds this mark. The words are then not on a laptop that can be asleep.
+const cloud = "cloud" in document.documentElement.dataset
+const UNREACHABLE = cloud ? "Can’t connect. Check your internet." : "Can’t reach your laptop. Check that it is awake and on the same Wi-Fi."
+const UNSAVED = "That was not saved. " + (cloud ? "Check your internet." : "Check that your laptop is awake.")
 const base = location.pathname.replace(/\/?$/, "/")
 const box = $("box")
 const TYPING = 220    // wait this long after a key before looking up
@@ -221,12 +225,13 @@ async function ask(name, options = {}, init = {}) {
   const limit = AbortSignal.timeout(8000)
   const signal = init.signal ? AbortSignal.any([init.signal, limit]) : limit
   const answer = await fetch(address(name, options), {...init, signal})
+  if (answer.status === 401) location.reload()  // Signed out: this opens the sign-in page.
   if (!answer.ok) throw new Error(answer.status)
   return answer.json()
 }
 
-function say(text) {
-  $("message").replaceChildren(icon(text.includes("laptop") ? "off" : "bulb"), make("span", text))
+function say(text, picture = "off") {
+  $("message").replaceChildren(icon(picture), make("span", text))
   $("message").hidden = !text
 }
 
@@ -315,7 +320,7 @@ async function look() {
     if (!entry.word) {
       shown = null
       $("entry").hidden = true
-      if (!entry.suggestions.length) say("Not in the dictionary. Check the spelling.")
+      if (!entry.suggestions.length) say("Not in the dictionary. Check the spelling.", "bulb")
       return below("Did you mean", [], entry.suggestions)
     }
     below()
@@ -327,7 +332,7 @@ async function look() {
     shown = null
     $("entry").hidden = true
     below()
-    say("Can’t reach your laptop. Check that it is awake and on the same Wi-Fi. Trying again…")
+    say(UNREACHABLE + " Trying again…")
     typingTimer = setTimeout(look, 3000)
   }
 }
@@ -344,7 +349,7 @@ async function home() {
     below("Looked up lately", words)
     own(owned)
   } catch {
-    if (mine === request) say("Can’t reach your laptop. Check that it is awake and on the same Wi-Fi.")
+    if (mine === request) say(UNREACHABLE)
   }
 }
 
@@ -371,13 +376,13 @@ function play(options) {
 async function hear(entry, button, current, silent) {
   button.classList.add("busy")
   try {
-    // Best first: a person's recording, then the phone's voice, then the laptop's.
+    // Best first: a person's recording, then the phone's voice, then a computer voice.
     const ways = [() => phoneVoice(entry.shown), () => play({q: entry.word, voice: "laptop"})]
     if (entry.recorded) ways.unshift(() => play({q: entry.word}))
     for (const way of ways) {
       try { await way(); return } catch { if (current() !== entry) return }
     }
-    silent("No sound is available for this word.")
+    silent("No sound is available for this word.", "bulb")
   } finally {
     button.classList.remove("busy")
   }
@@ -393,7 +398,7 @@ $("advice").onclick = async () => {
     entry.advice = advice
     if (shown === entry) advise(advice)
   } catch {
-    say("That was not saved. Check that your laptop is awake.")
+    say(UNSAVED)
   }
 }
 
@@ -434,7 +439,7 @@ let cardStart, sessionStart, drawnAt, retryTimer
 let counted = 0, since = document.hidden ? null : performance.now()
 const clock = () => counted + (since === null ? 0 : performance.now() - since)
 
-// Answers stay on this phone until the laptop has saved them.
+// Answers stay on this phone until Everyword has saved them.
 let waiting = []
 try { waiting = JSON.parse(localStorage.getItem("answers")) || [] } catch {}
 function keep(list) {
@@ -451,7 +456,7 @@ async function sendAll() {
   }
 }
 
-// One at a time and in order. The laptop ignores an answer it already has.
+// One at a time and in order. An answer that is already saved is ignored.
 let sending = Promise.resolve()
 const send = () => sending = sending.catch(() => {}).then(sendAll)
 
@@ -484,7 +489,7 @@ async function next() {
   } catch {
     if (mine !== turn) return
     $("left").disabled = $("right").disabled = true
-    trouble("Can’t reach your laptop. " + (waiting.length ? "Your answer is safe on this phone. " : "") + "Trying again…")
+    trouble((cloud ? "Can’t connect. " : "Can’t reach your laptop. ") + (waiting.length ? "Your answer is safe on this phone. " : "") + "Trying again…")
     retryTimer = setTimeout(next, 3000)
   }
 }
@@ -568,7 +573,7 @@ async function choose(other) {
     try {
       await ask("meaning", {q: mine.word, sense: other.sense}, {method: "POST"})
     } catch {
-      if (card === mine) trouble("That was not saved. Check that your laptop is awake.")
+      if (card === mine) trouble(UNSAVED)
       return
     }
     if (card !== mine) return
