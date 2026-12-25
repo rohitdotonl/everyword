@@ -4,7 +4,7 @@ import time
 import unittest
 
 import support  # Makes the project's folders importable.
-from learning import words
+from learning import practice, words
 from lexcore import LexCore, data_path
 
 WORTH = """wistful brusque sullen lurch ephemeral furtive languid gaunt morose petulant taciturn sardonic
@@ -48,6 +48,24 @@ class RealWords(unittest.TestCase):
         for word, clue in (("scruple", "hesita"), ("poignant", "affect"), ("dearth", "insuffic"), ("banal", "boring"),
                            ("ran", "foot"), ("give up", "stop")):
             self.assertIn(clue, self.find(word)["meaning"].lower(), word)
+
+    def test_cards_have_what_practise_needs(self):
+        tested, slowest = [], 0
+        for word in WORTH:
+            start = time.perf_counter()
+            found = words.find(self.reader, word, card=True)
+            slowest = max(slowest, time.perf_counter() - start)
+            entry = practice.new_entry(found)
+            self.assertEqual(entry["example"], next(iter(entry["sentences"]), ""), word)
+            for line in entry["unseen"]:
+                self.assertTrue(words.split(line, entry["forms"]), (word, line))
+            tested += [word] if entry["unseen"] else []
+            again = words.find(self.reader, word, found["sense"])
+            self.assertEqual((again["meaning"], again["example"]), (found["meaning"], found["example"]), word)
+        print(f"\nNew sentence for the 90-day test: {len(tested)} of {len(WORTH)} words. "
+              f"Without one: {' '.join(sorted(set(WORTH) - set(tested)))}. Slowest card: {slowest:.2f}s")
+        self.assertGreater(len(tested), len(WORTH) / 2)
+        self.assertLess(slowest, 1)
 
     def test_answers_are_quick(self):
         times = []

@@ -21,9 +21,9 @@ h1{font-size:36px;line-height:1.15;margin:0;overflow-wrap:anywhere}
 h2{font-size:16px;color:var(--soft);font-weight:600;margin:28px 0 10px}
 p{margin:0}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:24px}
-#sound{flex:none;width:52px;height:52px;padding:0;display:grid;place-items:center;border-radius:50%;border-color:var(--ink)}
-#sound svg{width:26px;height:26px}
-#sound.busy{opacity:.45}
+.sound{flex:none;width:52px;height:52px;padding:0;display:grid;place-items:center;border-radius:50%;border-color:var(--ink)}
+.sound svg{width:26px;height:26px}
+.sound.busy{opacity:.45}
 .soft{color:var(--soft);font-size:16px}
 .meaning{font-size:21px;line-height:1.42;margin-top:12px}
 .example{font-style:italic;margin-top:14px}
@@ -38,10 +38,29 @@ li{margin-bottom:12px}
 .chips{display:flex;flex-wrap:wrap;gap:10px}
 #message{margin-top:24px}
 .old{opacity:.4}
+.main{width:100%;text-align:center;font-weight:600;background:var(--ink);color:var(--bg);border-color:var(--ink);min-height:56px}
+#go{margin-top:28px}
+#go p,#over p{text-align:center;margin-top:10px}
+#practise{display:flex;flex-direction:column;min-height:calc(100vh - 56px);min-height:calc(100dvh - 56px)}
+#leave{align-self:flex-start;margin-left:-14px;border-color:transparent;color:var(--soft)}
+#task{outline:0;margin-top:12px}
+#note{font-weight:600;background:var(--mark);color:#17171a;border-radius:12px;padding:11px 14px;margin-bottom:16px}
+#cue{font-family:var(--serif);font-size:24px;line-height:1.4;margin-top:12px}
+#task .head{margin-top:12px}
+#compare{border-left:4px solid var(--mark);padding-left:14px;margin-top:20px}
+#drop{margin-top:20px}
+#picks button{width:100%;margin-bottom:10px}
+#taps{display:flex;gap:12px;position:sticky;bottom:0;margin-top:auto;padding:16px 0;background:var(--bg)}
+#taps button{flex:1;text-align:center;font-weight:600;min-height:60px}
+#taps button:disabled{opacity:.4;cursor:default}
+#over{margin-top:22vh}
+#over h1{text-align:center}
+#over button{margin-top:28px}
 </style>
 </head>
 <body>
 <main>
+<div id="lookup">
 <form id="form" action="#" role="search">
 <input id="box" type="search" enterkeyhint="search" aria-label="Type or say a word" placeholder="Type or say a word" autofocus autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80">
 </form>
@@ -49,14 +68,41 @@ li{margin-bottom:12px}
 <article id="entry" hidden>
 <p id="closest" class="soft" hidden></p>
 <div class="head"><h1 id="word"></h1>
-<button id="sound" type="button" aria-label="Hear it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg></button></div>
+<button id="sound" class="sound" type="button" aria-label="Hear it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg></button></div>
 <p id="kind" class="soft"></p>
 <p id="meaning" class="meaning"></p>
 <p id="example" class="example"></p>
 <button id="advice" type="button"></button>
 <details id="more"><summary>Other meanings</summary><ol id="others"></ol></details>
 </article>
+<section id="go"><button id="start" class="main" type="button">Practise</button>
+<p id="owned" class="soft" hidden></p></section>
 <section id="chips" hidden><h2 id="chipsTitle"></h2><div id="chipList" class="chips"></div></section>
+</div>
+<section id="practise" aria-label="Practise" hidden>
+<button id="leave" type="button">‹ Look up</button>
+<div id="task" tabindex="-1" hidden>
+<p id="note" role="status" hidden></p>
+<p id="asks" class="soft"></p>
+<p id="cue" hidden></p>
+<div id="answer">
+<div class="head"><h1 id="cardWord"></h1>
+<button id="cardSound" class="sound" type="button" aria-label="Hear it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg></button></div>
+<div id="back">
+<p id="cardKind" class="soft"></p>
+<p id="cardMeaning" class="meaning"></p>
+<p id="cardExample" class="example"></p>
+<p id="compare" hidden></p>
+<button id="drop" type="button" hidden>You keep missing this word. Drop it?</button>
+<details id="wrong"><summary>Wrong meaning?</summary><div id="picks"></div></details>
+</div>
+</div>
+</div>
+<div id="over" hidden><h1 id="overTitle"></h1><p id="overText"></p><p id="overOwned" class="soft"></p>
+<button id="finish" class="main" type="button">Look up a word</button></div>
+<p id="trouble" role="status" hidden></p>
+<div id="taps"><button id="left" type="button"></button><button id="right" class="main" type="button"></button></div>
+</section>
 </main>
 <script>
 "use strict"
@@ -85,6 +131,7 @@ function say(text) {
 }
 
 function chips(title, words) {
+  $("go").hidden = title === "Did you mean" && words.length > 0
   $("chips").hidden = !words.length
   $("chipsTitle").textContent = title
   $("chipList").replaceChildren(...words.map(word => {
@@ -178,8 +225,11 @@ async function home() {
   say("")
   chips("", [])
   try {
-    const {words} = await ask("recent", {}, {signal: mine.signal})
-    if (mine === request) chips("Looked up lately", words)
+    const {words, owned} = await ask("recent", {}, {signal: mine.signal})
+    if (mine !== request) return
+    chips("Looked up lately", words)
+    $("owned").textContent = `Words you own: ${owned}`
+    $("owned").hidden = false
   } catch {
     if (mine === request) say("Can’t reach your laptop. Check that it is awake and on the same Wi-Fi.")
   }
@@ -205,22 +255,22 @@ function play(options) {
   return player.play()
 }
 
-$("sound").onclick = async () => {
-  const entry = shown
-  if (!entry) return
-  $("sound").classList.add("busy")
+async function hear(entry, button, current, silent) {
+  button.classList.add("busy")
   try {
     // Best first: a person's recording, then the phone's voice, then the laptop's.
     const ways = [() => phoneVoice(entry.shown), () => play({q: entry.word, voice: "laptop"})]
     if (entry.recorded) ways.unshift(() => play({q: entry.word}))
     for (const way of ways) {
-      try { await way(); return } catch { if (shown !== entry) return }
+      try { await way(); return } catch { if (current() !== entry) return }
     }
-    say("No sound is available for this word.")
+    silent("No sound is available for this word.")
   } finally {
-    $("sound").classList.remove("busy")
+    button.classList.remove("busy")
   }
 }
+
+$("sound").onclick = () => shown && hear(shown, $("sound"), () => shown, say)
 
 $("advice").onclick = async () => {
   const entry = shown
@@ -246,15 +296,259 @@ $("form").onsubmit = async event => {
   await look()
   save()
 }
+
+// Practise
+
+const SESSION = 10 * 60 * 1000  // a session stops by itself after this long
+const AWAY = 2 * 60 * 1000      // coming back later than this opens Look up instead
+const TWICE = 350               // a second tap this soon was meant for the last button
+let practising = false
+let card = null       // the card on screen
+let open = false      // the answer is visible
+let last = ""         // the word just answered, which must not come straight back
+let turn = 0          // goes up when the screen changes, so late replies are ignored
+let cardStart, sessionStart, drawnAt, retryTimer
+
+// A clock that stops while the page is out of sight.
+let counted = 0, since = document.hidden ? null : performance.now()
+const clock = () => counted + (since === null ? 0 : performance.now() - since)
+
+// Answers stay on this phone until the laptop has saved them.
+let waiting = []
+try { waiting = JSON.parse(localStorage.getItem("answers")) || [] } catch {}
+function keep(list) {
+  waiting = list
+  try { localStorage.setItem("answers", JSON.stringify(list)) } catch {}
+}
+
+async function sendAll() {
+  while (waiting.length) {
+    const {at, ...answer} = waiting[0]
+    const age = Math.max(0, Math.round((Date.now() - at) / 1000))
+    await ask("answer", {...answer, age}, {method: "POST", keepalive: true})
+    keep(waiting.filter(({id}) => id !== answer.id))
+  }
+}
+
+// One at a time and in order. The laptop ignores an answer it already has.
+let sending = Promise.resolve()
+const send = () => sending = sending.catch(() => {}).then(sendAll)
+
+function trouble(text) {
+  $("trouble").textContent = text
+  $("trouble").hidden = !text
+}
+
+function note(text) {
+  $("note").textContent = text
+  $("note").hidden = !text
+}
+
+async function next() {
+  clearTimeout(retryTimer)
+  const mine = ++turn
+  try {
+    await send()
+    if (mine !== turn) return
+    if (clock() - sessionStart >= SESSION) {
+      const {owned} = await ask("recent")
+      if (mine === turn) over("That’s 10 minutes", "Everything else can wait.", owned)
+      return
+    }
+    const found = await ask("practise", {last})
+    if (mine !== turn) return
+    if (found.type !== "done") return draw(found)
+    if (found.empty) over("Nothing to practise yet", "Look up a word worth learning. It will be here next time.", found.owned)
+    else over("All done for now", "", found.owned)
+  } catch {
+    if (mine !== turn) return
+    $("left").disabled = $("right").disabled = true
+    trouble("Can’t reach your laptop. " + (waiting.length ? "Your answer is safe on this phone. " : "") + "Trying again…")
+    retryTimer = setTimeout(next, 3000)
+  }
+}
+
+function over(title, text, owned) {
+  card = null
+  trouble("")
+  $("task").hidden = $("taps").hidden = true
+  $("over").hidden = false
+  $("overTitle").textContent = title
+  $("overText").textContent = text
+  $("overOwned").textContent = $("owned").textContent = `Words you own: ${owned}`
+  $("owned").hidden = false
+}
+
+const ASKS = {new: "New word", word: "What does it mean?", meaning: "Which word is this?",
+              gap: "Which word fits?", test: "What does it mean here?"}
+
+function draw(found) {
+  card = found
+  cardStart = clock()
+  $("left").disabled = $("right").disabled = false
+  trouble("")
+  const {front, cue} = card
+  $("over").hidden = true
+  $("task").hidden = $("taps").hidden = false
+  $("asks").textContent = ASKS[front]
+  $("cue").hidden = !cue
+  if (cue?.text) $("cue").textContent = cue.text
+  else if (cue) {
+    const word = document.createElement("strong")
+    word.textContent = cue.word
+    $("cue").replaceChildren(cue.before, word, cue.after)
+  }
+  fill()
+  reveal(front === "new")
+  scrollTo(0, 0)
+}
+
+function fill() {
+  $("cardWord").textContent = card.shown
+  $("cardKind").textContent = [card.kind, card.ipa].filter(Boolean).join("  ")
+  $("cardMeaning").textContent = card.meaning
+  $("cardExample").textContent = card.example ? `“${card.example}”` : ""
+  $("compare").hidden = !card.compare
+  if (card.compare) {
+    const word = document.createElement("strong")
+    word.textContent = card.compare.word
+    $("compare").replaceChildren("Compare ", word, ": " + card.compare.meaning)
+  }
+  $("drop").hidden = !card.drop
+  $("wrong").hidden = !card.others.length
+  $("wrong").open = false
+  $("picks").replaceChildren(...card.others.map(other => {
+    const pick = document.createElement("button")
+    pick.type = "button"
+    pick.textContent = other.meaning
+    pick.onclick = () => choose(other)
+    return pick
+  }))
+}
+
+function reveal(yes) {
+  open = yes
+  drawnAt = performance.now()
+  const {front, cue} = card
+  // The question itself: the word, or a cue that must not give the word away.
+  $("answer").hidden = !yes && !!cue
+  $("back").hidden = !yes
+  if (yes && (front === "meaning" || front === "gap")) $("cue").hidden = true
+  $("left").hidden = !yes
+  $("left").textContent = front === "new" ? "Skip" : "Not yet"
+  $("right").textContent = !yes ? "Show answer" : front === "new" ? "Learn" : "Got it"
+  $("task").focus({preventScroll: true})
+}
+
+async function choose(other) {
+  const mine = card
+  if (!mine) return
+  if (mine.type === "review") {
+    try {
+      await ask("meaning", {q: mine.word, sense: other.sense}, {method: "POST"})
+    } catch {
+      if (card === mine) trouble("That was not saved. Check that your laptop is awake.")
+      return
+    }
+    if (card !== mine) return
+    trouble("")
+  }
+  const {kind, meaning, example, sense} = mine
+  Object.assign(mine, other, {compare: null,
+    others: mine.others.map(row => row === other ? {kind, meaning, example, sense} : row)})
+  fill()
+}
+
+function answer(choice) {
+  const {asked, word, shown, sense, front} = card
+  // randomUUID is missing on plain http pages, so make an id by hand.
+  const id = [...crypto.getRandomValues(new Uint8Array(12))].map(n => n.toString(16).padStart(2, "0")).join("")
+  const seconds = Math.min(600, Math.round((clock() - cardStart) / 1000))
+  keep([...waiting, {id, q: asked || word, answer: choice, front, sense, seconds, at: Date.now()}])
+  note(front === "test" && choice === "got" ? `You own “${shown}” now.` : "")
+  last = word
+  card = null
+  next()
+}
+
+const tap = action => () => {
+  if (card && performance.now() - drawnAt > TWICE) action()
+}
+$("right").onclick = tap(() => {
+  if (!open) reveal(true)
+  else answer(card.front === "new" ? "learn" : "got")
+})
+$("left").onclick = tap(() => answer(card.front === "new" ? "skip" : "not"))
+$("drop").onclick = tap(() => answer("drop"))
+$("cardSound").onclick = () => card && hear(card, $("cardSound"), () => card, trouble)
+
+// The address decides the screen, so the phone's Back button leaves Practise.
+function route() {
+  const wanted = location.hash === "#practise"
+  if (wanted === practising) return
+  practising = wanted
+  $("lookup").hidden = wanted
+  $("practise").hidden = !wanted
+  clearTimeout(retryTimer)
+  turn++
+  card = null
+  if (wanted) {
+    save()
+    clearTimeout(typingTimer)
+    box.blur()
+    last = ""
+    note("")
+    trouble("")
+    $("task").hidden = $("taps").hidden = $("over").hidden = true
+    sessionStart = clock()
+    next()
+  } else {
+    box.value = ""
+    look()
+    box.focus()
+  }
+}
+function leave() {
+  history.replaceState(null, "", base)
+  route()
+}
+$("start").onclick = () => { location.hash = "practise" }
+$("leave").onclick = $("finish").onclick = leave
+addEventListener("hashchange", route)
+
+function longAway() {
+  let left = 0
+  try { left = Number(sessionStorage.getItem("left")) } catch {}
+  return left > 0 && Date.now() - left > AWAY
+}
+
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return save()
+  if (document.hidden) {
+    counted = clock()
+    since = null
+    try { sessionStorage.setItem("left", Date.now()) } catch {}
+    send().catch(() => {})
+    return save()
+  }
+  since = performance.now()
+  if (practising) {
+    if (longAway()) leave()
+    return
+  }
   // Coming back from the book: the next word typed replaces the last one.
   box.focus()
   box.select()
   if (!shown) look()
 })
 addEventListener("pagehide", save)
-look()
+
+// The phone may have closed the page in the middle of a session some time ago.
+if (location.hash && longAway()) history.replaceState(null, "", base)
+if (location.hash === "#practise") route()
+else {
+  look()
+  send().catch(() => {})
+}
 </script>
 </body>
 </html>
