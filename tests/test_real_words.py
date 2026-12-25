@@ -62,8 +62,6 @@ class RealWords(unittest.TestCase):
             tested += [word] if entry["unseen"] else []
             again = words.find(self.reader, word, found["sense"])
             self.assertEqual((again["meaning"], again["example"]), (found["meaning"], found["example"]), word)
-            if entry["unseen"]:
-                print(f"{word}: {entry['example']} | {entry['unseen'][0]}")
         print(f"\nNew sentence for the 90-day test: {len(tested)} of {len(WORTH)} words. "
               f"Without one: {' '.join(sorted(set(WORTH) - set(tested)))}. Slowest card: {slowest:.2f}s")
         self.assertGreater(len(tested), len(WORTH) / 2)

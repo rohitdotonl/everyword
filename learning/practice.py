@@ -19,9 +19,10 @@ DAY = 24 * 3600
 AHEAD = 10 * 60         # a word just learned or missed may come back this much early
 COMMON = 3              # Zipf scale: words you could use yourself, so they turn around
 TOO_COMMON = 4.5        # a reader most likely knows these, so they are offered last
-TURN_AT = 14            # days a word must be likely to stick before it turns around
+TURN_AT = 7             # days a word must be likely to stick before it turns around
 TEST_AFTER = 90 * DAY
 TEST_AT = 21            # days a word must be likely to stick before it is tested
+REST = 14 * DAY         # the least time between a review and the test
 
 # A new or missed word is asked once more in the same session. Then FSRS picks the days.
 TIMING = Scheduler(learning_steps=[timedelta(minutes=1)], relearning_steps=[timedelta(minutes=1)])
@@ -240,7 +241,7 @@ def review(db, card, got, front, now):
             if timing.stability >= TURN_AT and entry["zipf"] >= COMMON:
                 turned = 1
             # Do not let a long gap push the test far beyond 90 days.
-            due = min(due, max(card["learned_at"] + TEST_AFTER, now + TURN_AT * DAY))
+            due = min(due, max(card["learned_at"] + TEST_AFTER, now + REST))
     else:
         misses += 1
         if misses % HARD == 0:

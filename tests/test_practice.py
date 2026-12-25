@@ -196,7 +196,7 @@ class Reviews(PracticeTest):
         self.words = Words(scores={"dour": 3.4})
         self.learn()
         fronts = set()
-        for _ in range(60):
+        for _ in range(80):
             for _, front, _, _ in self.session():
                 fronts.add(front)
                 if front in ("meaning", "gap"):
