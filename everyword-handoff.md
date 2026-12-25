@@ -1,6 +1,6 @@
 # Everyword: project handoff
 
-Read this first. It carries over a long planning chat. **Steps 1 to 3 are built. Kindle import has moved to V2, so the two-week trial comes next.** The next action is at the end of Part 1.
+Read this first. It carries over a long planning chat. **Steps 1 to 3 are built. Kindle import has moved to V2. The cloud has moved up to before the two-week trial, and its code is ready.** The next action is at the end of Part 1.
 
 # Part 1. Context and decisions
 
@@ -20,7 +20,7 @@ Read this first. It carries over a long planning chat. **Steps 1 to 3 are built.
 ## Devices
 - Laptop with Omarchy Linux, using Brave and Firefox. Android phone, using Firefox.
 - Kindle basic, 10th generation, firmware 5.18.1.1.1, normally in airplane mode. Books are Rohit's own files, not bought from Amazon.
-- No server or VPS. Test on the laptop first, then move to the cloud.
+- The cloud runs on Render, in Singapore, paid from Rohit's Render credits: about $7.25 a month in December 2026. When the credits end, the card pays. Fly.io was the cheaper choice then, about $3 a month and inside its free plan. Moving there needs only its own setup file: the Dockerfile and `everyword cloud` work anywhere.
 
 ## Settled
 - Name: **Everyword**. One private repository, `everyword`, containing everything.
@@ -45,7 +45,7 @@ Underlining words on web pages. Book preview. Examples from own books. Recording
 - Picture version of the plan: https://claude.ai/artifact/2CFZzNW5NsSdPvjBbNANXP
 
 ## Next action
-Rohit uses the phone page, Practise and the Omarchy panel for the two-week trial. Fix only what gets in the way. Remove Lemma from the laptop only when Rohit asks. Kindle import waits for V2.
+Switch the cloud on: see "Move to the cloud" in the README. Then Rohit uses the phone page, Practise and the Omarchy panel for the two-week trial. Fix only what gets in the way. Remove Lemma from the laptop only when Rohit asks. Kindle import waits for V2.
 
 # Part 2. The plan
 
@@ -132,17 +132,17 @@ You can use the result of every step.
 | **1. Look up on your phone** | The first screen and your history. One command installs everything on the laptop, and it starts by itself from then on. Your existing Lemma words are copied in, so you don't start empty. Daily backups begin. | A meaning appears in under a second on home Wi-Fi |
 | **2. Practise** | The second screen, with all the rules above | Closing halfway loses no answers, and missed days add no cards |
 | **3. Omarchy panel** | Lemma's panel becomes Everyword's panel, using the same history as your phone. Its Practice button opens the Practise screen. | It does everything Lemma does today. Only then do we remove Lemma from your laptop. |
-| **4. Two-week trial** | You just use it. We fix whatever annoys you. | You skip fewer than 1 in 5 offered words |
+| **4. Cloud** | Your phone works anywhere, with the laptop off. The laptop panel still works without the internet. | Every row on the laptop is also in the cloud, and a word looked up on one appears on the other within a minute or so |
+| **5. Two-week trial** | You just use it. We fix whatever annoys you. | You skip fewer than 1 in 5 offered words |
 
 There is no checking homework for you. Your Learn and Skip choices show whether the "worth learning" advice is good.
 
 ## 6. After the trial
 
-1. **Cloud, moved up from last place.** Until then, phone lookup needs your laptop on and your phone on the same Wi-Fi. That is fine for testing, but it is the biggest inconvenience in this plan. We will compare prices first.
-2. **Plain explanations and modern examples** written by free AI models and checked before you see them.
-3. **Browser extension** for Brave and Firefox on the laptop, and Firefox on Android.
-4. **Kindle import (V2).** Plug it in and your words arrive. It is ready when plugging it in twice adds nothing twice.
-5. **Later:** the jailbroken Kindle, and maybe word families and a weekly story.
+1. **Plain explanations and modern examples** written by free AI models and checked before you see them.
+2. **Browser extension** for Brave and Firefox on the laptop, and Firefox on Android.
+3. **Kindle import (V2).** Plug it in and your words arrive. It is ready when plugging it in twice adds nothing twice.
+4. **Later:** the jailbroken Kindle, and maybe word families and a weekly story.
 
 ## 7. Is it working?
 
@@ -172,7 +172,7 @@ There is no checking homework for you. Your Learn and Skip choices show whether 
 
 - **Folders stay independent inside.** The dictionary knows nothing about your history, so any folder can still be replaced or published separately later.
 - **The old LexCore and Lemma repositories stay as they are,** as a safe copy. New work happens only in `everyword`.
-- **The panel looks words up directly** and queues each lookup if the rest of Everyword is off.
+- **The panel looks words up directly** in the laptop's own file. The cloud has the main file. The laptop sends its changes, and fetches the newest copy every minute. Offline, its changes wait in a list.
 - **Choices:** Python on the system interpreter, one SQLite file, and the open-source `fsrs` package for review timing. Got it and Not yet map to its Good and Again ratings.
 - **Personal data stays outside the repository.** Every lookup and answer is kept, so review timing can be recalculated later. Each card keeps its own copy of the definition.
 - **Not kept:** books and sentences. A sentence is used once to guess the main meaning, then discarded.

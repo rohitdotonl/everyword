@@ -35,7 +35,7 @@ def moment(seconds):
 
 
 def day_start(now):
-    """Return when the current practice day began, in this laptop's time zone."""
+    """Return when the current practice day began, in the reader's time zone."""
     night = datetime.fromtimestamp(now - NIGHT).replace(hour=0, minute=0, second=0, microsecond=0)
     return int((night + timedelta(seconds=NIGHT)).timestamp())
 

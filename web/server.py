@@ -194,7 +194,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         """Keep looked-up words and the key out of the system log."""
 
-    def reply(self, body, kind="application/json", status=200, cache="no-store"):
+    def reply(self, body, kind="application/json", status=200, cache="no-store", extra=()):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(status)
@@ -203,6 +203,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", cache)
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
+        for name, value in extra:
+            self.send_header(name, value)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -215,18 +217,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"error": "Too much was sent"}, status=413)
         self.rfile.read(int(length))
         url = urlsplit(self.path)
-        _, key, *rest = url.path.split("/", 2) + [""]
-        if not hmac.compare_digest(key.encode(), self.server.key.encode()):
-            return self.reply({"error": "Not found"}, status=404)
+        name = self.admit(url.path)
+        if name is None:
+            return
         options = {name: values[0] for name, values in parse_qs(url.query).items()}
         try:
-            answer = self.route(self.command, rest[0], options)
+            answer = self.route(self.command, name, options)
         except Exception as error:
             print(f"Everyword problem: {type(error).__name__}: {error}", flush=True)
-            return self.reply({"error": "Something went wrong on the laptop"}, status=500)
+            return self.reply({"error": "Something went wrong"}, status=500)
         if answer is None:
             return self.reply({"error": "Not found"}, status=404)
         self.reply(*answer)
+
+    def admit(self, path):
+        """Return what is asked for, or answer "Not found" when the private key is missing."""
+        _, key, *rest = path.split("/", 2) + [""]
+        if hmac.compare_digest(key.encode(), self.server.key.encode()):
+            return rest[0]
+        self.reply({"error": "Not found"}, status=404)
 
     do_GET = do_POST = do_HEAD = handle_request
 
@@ -262,10 +271,10 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, app, key, port=PORT, host="::"):
+    def __init__(self, app, key, port=PORT, host="::", handler=Handler):
         self.app, self.key = app, key
         self.address_family = socket.AF_INET6 if ":" in host else socket.AF_INET
-        super().__init__((host, port), Handler)
+        super().__init__((host, port), handler)
 
     def server_bind(self):
         if self.address_family == socket.AF_INET6:

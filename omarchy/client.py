@@ -226,8 +226,15 @@ def serve(engine):
 
 
 def practise():
-    """Start the phone page if it is off, and print the address of the Practise screen."""
-    from web import server
+    """Print the address of the Practise screen. On the laptop, start the phone page first if it is off."""
+    from web import link, server
+    if cloud := link.Cloud.saved():
+        try:
+            print(cloud.sign_in(practise=True))
+        except link.Unreachable as error:
+            print(error, file=sys.stderr)
+            return 1
+        return 0
     if not server.ensure_running():
         return 1
     print(f"{server.address()}#practise")

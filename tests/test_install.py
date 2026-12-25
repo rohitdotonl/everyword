@@ -1,4 +1,5 @@
 """Install, link, backup and restore, with stand-ins for the system's own commands."""
+import gzip
 import os
 import socket
 import subprocess
@@ -8,15 +9,18 @@ from unittest.mock import patch
 
 from support import ROOT, HomeTest, sample
 import everyword
+from learning import store
 
 # Starts and stops the real server the way systemd would, from the installed unit file.
 SYSTEMCTL = """#!/bin/sh
 echo "$@" >> "$HOME/systemctl.log"
 case "$*" in
 *restart*|*"--user start"*)
+    [ -e "$HOME/pid" ] && kill "$(cat "$HOME/pid")" 2> /dev/null
     eval "exec $(sed -n 's/^ExecStart=//p' "$HOME/.config/systemd/user/everyword.service")" < /dev/null > "$HOME/server.log" 2>&1 &
     echo $! > "$HOME/pid" ;;
 *"--user stop"*) kill "$(cat "$HOME/pid")" ;;
+*is-active*everyword*) kill -0 "$(cat "$HOME/pid")" ;;
 esac
 """
 
@@ -66,6 +70,63 @@ class Install(HomeTest):
         restored = self.run_it(command, "restore")
         self.assertEqual(restored.returncode, 0, restored.stderr)
         self.assertIn("Restored", restored.stdout)
+
+    @unittest.skipIf(os.geteuid() == 0 and not os.environ.get("CI"), "the installer refuses to run as root")
+    def test_move_to_the_cloud_and_back(self):
+        """With the real cloud server as its own program, and the laptop's service running."""
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        far = self.home / "far"
+        remote = subprocess.Popen([sys.executable, "-m", "web.cloud"], cwd=ROOT, stdout=subprocess.DEVNULL, env=dict(
+            os.environ, EVERYWORD_KEY="k" * 40, EVERYWORD_PORT=str(port), XDG_DATA_HOME=str(far),
+            DICTIONARY_DATA=str(far / "dictionary"), PYTHONPATH=f"{ROOT}:{ROOT / 'dictionary/engine'}"))
+        self.addCleanup(remote.wait)
+        self.addCleanup(remote.terminate)
+        home = f"http://127.0.0.1:{port}"
+        cloud = everyword.clouds.Cloud(home, "k" * 40)
+
+        def soon(check):
+            for _ in range(150):
+                try:
+                    if check():
+                        return
+                except everyword.clouds.Unreachable:
+                    pass
+                everyword.time.sleep(0.1)
+            self.fail("it took too long")
+
+        def save(word):
+            with store.connect() as db:
+                store.record(db, word, word, source="laptop")
+
+        def words(data):
+            return {row[1] for row in everyword.sync.contents(data)["lookups"]}
+
+        soon(cloud.hello)
+        self.assertEqual(self.run_it(sys.executable, str(ROOT / "everyword.py"), "install").returncode, 0)
+        command = str(self.home / ".local/bin/everyword")
+        save("bank")
+        with patch.object(everyword.clouds, "check_address", return_value=home), \
+                patch.object(everyword, "getpass", return_value="k" * 40), patch("builtins.print") as shown:
+            everyword.cloud("somewhere")
+        self.assertIn("/in#", str(shown.call_args_list))
+        self.assertEqual(words(cloud.fetch()), {"bank"})
+        save("fox")  # The laptop's service sends it by itself.
+        soon(lambda: words(gzip.decompress(cloud.call("GET", "library")[1])) == {"bank", "fox"})
+        status = self.run_it(command, "status").stdout
+        self.assertIn("Laptop: running", status)
+        self.assertIn("same words", status)
+        self.assertIn("/in#", self.run_it(command, "link").stdout)
+        self.assertEqual(self.run_it(command, "install").returncode, 0)
+        restored = self.run_it(command, "restore")
+        self.assertEqual(restored.returncode, 0, restored.stderr)
+        self.assertEqual(everyword.sync.contents(everyword.sync.snapshot())["lookups"],
+                         everyword.sync.contents(cloud.fetch())["lookups"])
+        back = self.run_it(command, "cloud", "--off")
+        self.assertEqual(back.returncode, 0, back.stderr)
+        soon(lambda: "Phone page: running" in self.run_it(command, "status").stdout)
+        self.assertFalse(store.cloud_file().exists())
 
     def omarchy(self, bar):
         """Stand-ins for Omarchy's commands. `bar` is what "omarchy-bar put" does."""
