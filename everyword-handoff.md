@@ -1,6 +1,6 @@
 # Everyword: project handoff
 
-Read this first. It carries over a long planning chat. **Steps 1 to 3 are built. Kindle import has moved to V2. The cloud has moved up to before the two-week trial, and its code is ready.** The next action is at the end of Part 1.
+Read this first. It carries over a long planning chat. **Steps 1 to 4 are built and in use: phone lookup, Practise, the Omarchy panel and the cloud. Kindle import has moved to V2.** The next action is at the end of Part 1.
 
 # Part 1. Context and decisions
 
@@ -45,7 +45,9 @@ Underlining words on web pages. Book preview. Examples from own books. Recording
 - Picture version of the plan: https://claude.ai/artifact/2CFZzNW5NsSdPvjBbNANXP
 
 ## Next action
-Switch the cloud on: see "Move to the cloud" in the README. Then Rohit uses the phone page, Practise and the Omarchy panel for the two-week trial. Fix only what gets in the way. Remove Lemma from the laptop only when Rohit asks. Kindle import waits for V2.
+The two-week trial, planned for 26 December 2026 to 9 January 2027. Rohit reads, looks words up and practises. **Fix only what gets in the way, and add no features.** Remove Lemma from the laptop only when Rohit asks, and read "Removing Lemma" in [MANUAL.md](MANUAL.md) first.
+
+After the trial, look at how it went with Rohit, using section 7 of the plan. Then build section 6 in order: plainer explanations with modern examples, then the browser extension. Kindle import waits for V2.
 
 # Part 2. The plan
 

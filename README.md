@@ -2,7 +2,9 @@
 
 Look up a word on your phone or laptop while you read. Everyword shows the main meaning, says if the word is worth learning, and remembers every word you looked up.
 
-It starts on your laptop, where the laptop must be awake and on the same Wi-Fi as your phone. After you move it to the cloud (a computer that is always on, which you rent), your phone works anywhere. The full plan is in [everyword-handoff.md](everyword-handoff.md). Steps 1 to 3 of it are here: phone lookup, Practise and the Omarchy panel. Kindle import comes in V2.
+**Forgot how something works, or something broke? Open the [running manual](MANUAL.md).** It has the address, the key's place, repairs and costs.
+
+It starts on your laptop, where the laptop must be awake and on the same Wi-Fi as your phone. After you move it to the cloud (a computer that is always on, which you rent), your phone works anywhere. The full plan is in [everyword-handoff.md](everyword-handoff.md). Steps 1 to 4 of it are here: phone lookup, Practise, the Omarchy panel and the cloud. Kindle import comes in V2.
 
 ## Install
 
@@ -12,7 +14,7 @@ Run this on the laptop:
 gh repo clone rohitdotonl/everyword ~/everyword && ~/everyword/install.sh
 ```
 
-It uses the dictionary Lemma already installed. Without one, it downloads and builds it, which takes about 10 minutes. It may ask for your password once, to let your phone through the laptop's firewall (the part that blocks other devices). From then on Everyword starts by itself.
+It uses the dictionary Lemma already installed. Without one, it downloads and builds it, which takes about 10 minutes. If that stops with "Source changed", see [the manual](MANUAL.md#save-a-copy-of-the-dictionary-once). It may ask for your password once, to let your phone through the laptop's firewall (the part that blocks other devices). From then on Everyword starts by itself.
 
 ## Move to the cloud
 
@@ -34,9 +36,9 @@ What changes:
 - The panel still works without the internet. What you look up there is sent when the laptop is online again. Practise needs the internet.
 - A word from the phone appears in the panel within about a minute, and the other way round within seconds.
 - To sign in another phone or browser, run `everyword link`. Each code works once, for 10 minutes.
-- **If you lose your phone:** in Render, change `EVERYWORD_KEY` to a new long password, then run `everyword cloud ADDRESS` again with the new key. That signs every phone out.
+- **If you lose your phone:** in Render, change `EVERYWORD_KEY` to a new password of at least 32 characters, then run `everyword cloud ADDRESS` again with the new key. That signs every phone out.
 - **On a new laptop:** install Everyword, then run `everyword cloud ADDRESS`. Your words come back from the cloud.
-- **To go back to the laptop only:** run `everyword cloud --off`, then `everyword link`. Delete the service in Render to stop paying.
+- **To go back to the laptop only:** run `everyword cloud --off`, then `everyword link`. To stop paying, follow [these steps](MANUAL.md#what-it-costs-and-how-to-stop) in order, because deleting the service alone may not be enough.
 - Render updates itself after a change reaches `main` and the tests pass.
 
 ## Open it on your phone
