@@ -523,7 +523,7 @@ class SharedWords(HomeTest):
     def test_the_flashcard_gets_the_meaning_from_the_sentence(self):
         found = self.request("lookup", "bank", "We sat on the river bank.")
         river = found["groups"][0]["senses"][0]
-        self.assertIn("land", river["definition"].lower())
+        self.assertRegex(river["definition"].lower(), "land|river")  # Each dictionary has its own wording.
         self.phone.want("bank", True)
         offer = self.phone.practise("")
         self.assertEqual((offer["type"], offer["sense"]), ("new", river["id"]))
