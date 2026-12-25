@@ -1,0 +1,41 @@
+name: Tests
+on:
+  push:
+permissions:
+  contents: read
+jobs:
+  small:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        python: ['3.11', '3.14']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python3 -m unittest discover -s tests
+      - name: Dictionary tests
+        env:
+          DICTIONARY_DATA: ${{ github.workspace }}/.test-data
+          PYTHONPATH: dictionary/engine:dictionary
+        run: python3 dictionary/tests/sample.py "$DICTIONARY_DATA" && python3 -m unittest discover -s dictionary/tests
+  full:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DICTIONARY_DATA: ${{ github.workspace }}/.test-data
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # Building takes minutes, so keep the result until the builders change.
+      - uses: actions/cache@v5
+        with:
+          path: .test-data
+          key: dictionary-${{ hashFiles('dictionary/builders/**', 'dictionary/engine/**') }}
+      - run: python3 dictionary/prepare.py
+      - run: python3 -m unittest discover -s tests -p test_real_words.py -v
