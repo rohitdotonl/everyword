@@ -26,7 +26,7 @@ class Words:
                 "facts": facts("noun", zipf)}
 
     def card(self, word, sense=""):
-        return dict(self.entry(word, sense), forms=[word], compare={"word": "like", "meaning": "Similar."},
+        return dict(self.entry(word, sense), forms=[word], spare=[], compare={"word": "like", "meaning": "Similar."},
                     sentences=[f"One {word} here.", f"Two {word} there.", f"Three {word} left.", f"Four {word} gone."])
 
 

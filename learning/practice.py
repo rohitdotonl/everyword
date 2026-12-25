@@ -160,7 +160,7 @@ def new_entry(found):
     keep = ("word", "sense", "shown", "kind", "ipa", "meaning", "example", "others", "recorded", "forms", "compare")
     lines = found["sentences"]
     return {**{name: found[name] for name in keep}, "zipf": found["facts"]["zipf"],
-            "sentences": lines[::2], "unseen": lines[1::2]}
+            "sentences": lines[::2], "unseen": lines[1::2] + found["spare"]}
 
 
 def cut(sentence, forms, hint=False):

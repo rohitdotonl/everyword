@@ -89,6 +89,18 @@ def examples(word, sense, guide, sentences):
     return list(dict.fromkeys(sentence_case(line) for line in [*lines, *everyday]))
 
 
+def spare_examples(sense, pos, extra):
+    """List longer or plainer sentences, good enough to test a word but not to introduce it."""
+    known = stems(sense["definition"])
+    lines = [line for line in core.reading_examples(sense)
+             if not core.example_quality(line, sense["exampleSources"], display=True)[0]]
+    for row in extra:
+        if row[1] == pos and known & stems(row[2]):
+            lines += [line for line in row[3] if len(line) <= 160 and not core.LESS_READABLE.search(line)]
+    return list(dict.fromkeys(sentence_case(line) for line in lines
+                              if len(line.split()) >= 4 and not OLD_STYLE.search(line)))
+
+
 def whole(forms):
     """Match any form of a word, but not inside a longer one."""
     pattern = "|".join(re.escape(form) for form in sorted(forms, key=len, reverse=True))
@@ -163,6 +175,8 @@ def find(reader, query, sense_id="", card=False):
     if card:
         found["forms"] = list(dict.fromkeys([found["shown"], *forms]))
         found["sentences"] = lines[:1] + [line for line in lines[1:] if split(line, found["forms"])][:7]
+        spare = [] if guide else spare_examples(sense, group["pos"], extra)
+        found["spare"] = [line for line in spare if line not in lines and split(line, found["forms"])][:4]
         similar = [] if guide else alternatives(reader, word, group["pos"], sense, forms)
         found["compare"] = {"word": similar[0]["word"], "meaning": sentence_case(similar[0]["definition"])} \
             if similar else None
