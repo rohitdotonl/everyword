@@ -15,12 +15,15 @@ import socket
 import subprocess
 import threading
 import time
+from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
+from urllib.request import ProxyHandler, build_opener
 
 from learning import backup, lemma, practice, store, words
 from lexcore import LexCore, audio, normalized
 
 PORT = int(os.environ.get("EVERYWORD_PORT") or 8765)
+SERVICE = "everyword.service"
 PAGE = Path(__file__).with_name("page.html")
 ICON = Path(__file__).with_name("icon.svg")
 FONT = Path(__file__).with_name("literata.woff2")
@@ -38,6 +41,36 @@ def private_key():
     except FileExistsError:
         pass
     return path.read_text().strip()
+
+
+def address(host="127.0.0.1"):
+    return f"http://{host}:{PORT}/{private_key()}/"
+
+
+def healthy():
+    """Check that the page answers."""
+    try:
+        with build_opener(ProxyHandler({})).open(address() + "recent", timeout=3) as answer:
+            return answer.status == 200
+    except (URLError, OSError):
+        return False
+
+
+def wait_until_healthy(seconds=20):
+    end = time.monotonic() + seconds
+    while not healthy():
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.3)
+    return True
+
+
+def ensure_running():
+    """Start the page if it is off, and say if it answers."""
+    if healthy():
+        return True
+    subprocess.run(["systemctl", "--user", "start", SERVICE], stderr=subprocess.DEVNULL)
+    return wait_until_healthy(10)
 
 
 class Everyword:

@@ -4,19 +4,21 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
-from urllib.error import URLError
-from urllib.request import ProxyHandler, build_opener
 
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(ROOT / "dictionary/engine")]
 
 from learning import backup, store
-from web import qrcodegen
+from omarchy import client
+from web import qrcodegen, server
+from web.server import SERVICE
 
-SERVICE = "everyword.service"
+PANEL_ID = "everyword.panel"
 UFW_SETTINGS = Path("/etc/ufw/ufw.conf")
 UNIT = """[Unit]
 Description=Everyword phone page
@@ -64,12 +66,9 @@ def draw(text):
 
 
 def link():
-    from web import server
-    key, address = server.private_key(), lan_address()
-    name = f"http://{socket.gethostname().split('.')[0]}.local:{server.PORT}/{key}/"
-    number = f"http://{address}:{server.PORT}/{key}/" if address else None
-    if not announces_name():
-        name = None
+    here = lan_address()
+    name = server.address(socket.gethostname().split(".")[0] + ".local") if announces_name() else None
+    number = server.address(here) if here else None
     if not (name or number):
         raise SystemExit("This laptop is not on a network. Connect to Wi-Fi, then run: everyword link")
     print("\nScan this with your phone's camera and open it in Firefox:\n")
@@ -80,19 +79,8 @@ def link():
     print("The address contains your private key, so do not share it.")
 
 
-def healthy():
-    from web import server
-    try:
-        with build_opener(ProxyHandler({})).open(
-                f"http://127.0.0.1:{server.PORT}/{server.private_key()}/recent", timeout=3) as answer:
-            return answer.status == 200
-    except (URLError, OSError):
-        return False
-
-
 def open_firewall():
     """Let phones on the network in, when this laptop uses the ufw firewall."""
-    from web import server
     try:
         enabled = "ENABLED=yes" in UFW_SETTINGS.read_text().split()
     except OSError:
@@ -123,15 +111,41 @@ def install():
     run("systemctl", "--user", "daemon-reload")
     run("systemctl", "--user", "enable", "--quiet", SERVICE)
     run("systemctl", "--user", "restart", SERVICE)
-    for _ in range(40):
-        if healthy():
-            break
-        time.sleep(0.5)
-    else:
+    if not server.wait_until_healthy():
         raise SystemExit(f"Everyword did not start. To see why: journalctl --user -u {SERVICE} -n 20")
     print("Everyword: running, and it starts by itself when you log in")
+    install_panel()
     open_firewall()
     link()
+
+
+def install_panel():
+    """Put the panel on the Omarchy bar. Lemma, if it is there, is left alone."""
+    if not shutil.which("omarchy-shell"):
+        return
+    source, target = ROOT / "omarchy/plugin", Path.home() / ".config/omarchy/plugins" / PANEL_ID
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.PIPE, "text": True}
+    try:
+        run("omarchy-plugin-validate", str(source), **quiet)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=target.parent, prefix=".") as folder:
+            fresh, old = Path(folder) / "new", Path(folder) / "old"
+            shutil.copytree(source, fresh)
+            if target.exists():
+                target.rename(old)
+            fresh.rename(target)
+        run("omarchy-shell", "shell", "reloadPlugins", **quiet)
+        # The bar takes a moment to notice a new panel. Asking again is harmless.
+        for wait in (0.3, 0.5, 1, 2, 4):
+            time.sleep(wait)
+            put = subprocess.run(["omarchy-bar", "put", PANEL_ID], capture_output=True, text=True)
+            if put.returncode == 0 and f"{PANEL_ID} is on the bar" in put.stdout + put.stderr:
+                print("Omarchy panel: on the bar")
+                return
+        problem = put.stdout + put.stderr
+    except (OSError, subprocess.CalledProcessError) as error:
+        problem = getattr(error, "stderr", None) or str(error)
+    print(f"Omarchy panel: NOT ready. {problem.strip()}\n  Everything else works. To try again: everyword install")
 
 
 def update():
@@ -150,15 +164,20 @@ def restore(name):
 
 
 def status():
-    print("Phone page:", "running" if healthy() else "NOT running. Try: everyword update")
-    with store.connect() as db:
-        total, words = db.execute("SELECT count(*), count(DISTINCT word) FROM lookups").fetchone()
-    print(f"History: {total} lookups of {words} words, in {store.library()}")
+    print("Phone page:", "running" if server.healthy() else "NOT running. Try: everyword update")
+    try:
+        with store.connect() as db:
+            total, words = db.execute("SELECT count(*), count(DISTINCT word) FROM lookups").fetchone()
+        print(f"History: {total} lookups of {words} words, in {store.library()}")
+    except (sqlite3.Error, RuntimeError) as error:
+        print(f"History: CANNOT be opened ({error}). To put back the newest backup: everyword restore")
     copies = backup.backups()
     print(f"Backups: {len(copies)}, newest {copies[-1].stem if copies else 'none yet'}, in {backup.folder()}")
 
 
 def main():
+    if sys.argv[1:2] == ["panel"]:  # Used by the Omarchy panel. Its words can start with a dash.
+        raise SystemExit(client.main(sys.argv[2:]))
     parser = argparse.ArgumentParser(prog="everyword", description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True, metavar="action")
     for name, text in (("link", "show the code that opens Everyword on your phone"),
@@ -172,7 +191,6 @@ def main():
             action.add_argument("date", nargs="?", help="such as 2027-01-31. The newest if left out")
     args = parser.parse_args()
     if args.action == "serve":
-        from web import server
         server.serve()
     elif args.action == "restore":
         restore(args.date)

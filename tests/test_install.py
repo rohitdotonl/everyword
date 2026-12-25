@@ -1,6 +1,5 @@
 """Install, link, backup and restore, with stand-ins for the system's own commands."""
 import os
-from pathlib import Path
 import socket
 import subprocess
 import sys
@@ -33,6 +32,8 @@ class Install(HomeTest):
             probe.bind(("", 0))
             port = probe.getsockname()[1]
         os.environ.update(PATH=f"{tools}:{os.environ['PATH']}", EVERYWORD_PORT=str(port), DICTIONARY_DATA=sample())
+        # Never the real Omarchy commands: they would change the bar of the laptop running the tests.
+        self.omarchy('echo "$2 is on the bar"')
         self.addCleanup(self.stop)
 
     def stop(self):
@@ -60,9 +61,44 @@ class Install(HomeTest):
                 break
             everyword.time.sleep(0.1)
         self.assertTrue(copies)
+        database.write_bytes(b"broken")
+        self.assertIn("everyword restore", self.run_it(command, "status").stdout)
         restored = self.run_it(command, "restore")
         self.assertEqual(restored.returncode, 0, restored.stderr)
         self.assertIn("Restored", restored.stdout)
+
+    def omarchy(self, bar):
+        """Stand-ins for Omarchy's commands. `bar` is what "omarchy-bar put" does."""
+        for name, script in (("omarchy-plugin-validate", ""), ("omarchy-shell", ""), ("omarchy-bar", bar)):
+            (self.home / "tools" / name).write_text(f'#!/bin/sh\necho "{name} $@" >> "$HOME/omarchy.log"\n{script}\n')
+            (self.home / "tools" / name).chmod(0o755)
+
+    def test_panel_is_installed_and_updated_beside_lemma(self):
+        plugins = self.home / ".config/omarchy/plugins"
+        (plugins / "lexcore.lemma").mkdir(parents=True)
+        (plugins / "lexcore.lemma/manifest.json").write_text("Lemma's own")
+        for _ in range(2):
+            with patch("builtins.print") as shown:
+                everyword.install_panel()
+            self.assertIn("on the bar", shown.call_args.args[0])
+            (plugins / "everyword.panel/left-over.qml").touch()
+        everyword.install_panel()
+        self.assertEqual(sorted(path.name for path in plugins.iterdir()), ["everyword.panel", "lexcore.lemma"])
+        self.assertEqual((plugins / "lexcore.lemma/manifest.json").read_text(), "Lemma's own")
+        self.assertEqual({path.name for path in (plugins / "everyword.panel").iterdir()},
+                         {path.name for path in (ROOT / "omarchy/plugin").iterdir()})
+        self.assertIn("omarchy-shell shell reloadPlugins", (self.home / "omarchy.log").read_text())
+
+    def test_a_panel_problem_does_not_stop_the_install(self):
+        self.omarchy('echo "no bar here" >&2; exit 1')
+        with patch.object(everyword.time, "sleep"), patch("builtins.print") as shown:
+            everyword.install_panel()
+        self.assertIn("NOT ready. no bar here", shown.call_args.args[0])
+
+    def test_no_omarchy_is_fine(self):
+        with patch.dict(os.environ, PATH=str(self.home)):
+            everyword.install_panel()
+        self.assertFalse((self.home / ".config/omarchy").exists())
 
     def test_firewall_is_opened_only_when_in_use(self):
         settings = self.home / "ufw.conf"

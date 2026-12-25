@@ -33,6 +33,20 @@ class History(HomeTest):
                 store.record(db, word, word, now=moment)
             self.assertEqual(store.recent(db), ["bank", "fox"])
 
+    def test_words_from_an_older_version_stay(self):
+        store.library().parent.mkdir(parents=True)
+        with sqlite3.connect(store.library()) as old:
+            old.executescript("".join(store.STEPS[:2]) + """
+                INSERT INTO lookups(word, query, looked_up, source) VALUES ('run', 'ran', 100, 'phone');
+                INSERT INTO bookmarks VALUES ('bank', 'abc', 100);
+                INSERT INTO wanted VALUES ('quire', 100);
+                PRAGMA user_version=2;""")
+        old.close()
+        with store.connect() as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], store.VERSION)
+            self.assertEqual((store.recent(db), store.bookmarks(db), store.wanted(db, "quire")),
+                             (["run"], [("bank", "abc")], True))
+
     def test_file_is_private_and_a_newer_file_is_refused(self):
         with store.connect() as db:
             store.want(db, "quire", True)

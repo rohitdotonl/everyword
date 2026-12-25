@@ -99,9 +99,10 @@ def offers_left(db, now):
 
 
 def candidates(db, frequency):
-    """Yield (word, bookmarked meaning, visits, tapped to learn), the best first.
+    """Yield (word, chosen meaning, visits, tapped to learn), the best first.
 
     Bookmarks lead, then words looked up more than once, then the most useful of the rest.
+    The chosen meaning is the bookmarked one, or else the one your last sentence pointed to.
     `frequency` gives the Zipf score of each word in a list.
     """
     history = {}
@@ -110,6 +111,7 @@ def candidates(db, frequency):
     bookmarks = {word: (sense or "", at) for word, sense, at in
                  db.execute("SELECT word, sense_id, saved_at FROM bookmarks")}
     wanted = dict(db.execute("SELECT word, wanted_at FROM wanted"))
+    readings = dict(db.execute("SELECT word, sense_id FROM readings"))
     refused = dict(db.execute("SELECT word, max(answered_at) FROM answers WHERE answer IN ('skip', 'drop') GROUP BY word"))
     known = {word for word, in db.execute("SELECT word FROM cards")}
     found = []
@@ -123,7 +125,7 @@ def candidates(db, frequency):
             saved = saved if saved and saved > no else None
             if store.occasions(moments) < RETURN_AFTER and not tapped and not saved:
                 continue
-        found.append((word, sense, store.occasions(moments), tapped, saved is not None))
+        found.append((word, sense or readings.get(word, ""), store.occasions(moments), tapped, saved is not None))
     scores = frequency([row[0] for row in found])
 
     def order(row):

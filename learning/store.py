@@ -8,7 +8,7 @@ from pathlib import Path
 import sqlite3
 import time
 
-VERSION = 2
+VERSION = 3
 # Looking at the same word again within this time is one visit, not a new one.
 VISIT_GAP = 10 * 60
 # A longer spelling this soon after a shorter one means the first was half-typed.
@@ -23,7 +23,7 @@ STEPS = (
         word TEXT NOT NULL,          -- the dictionary entry, such as "run"
         query TEXT NOT NULL,         -- what was typed, such as "ran"
         looked_up INTEGER NOT NULL,  -- seconds since 1970
-        source TEXT NOT NULL         -- "phone" or "lemma"
+        source TEXT NOT NULL         -- "phone", "laptop" or "lemma"
     );
     CREATE INDEX IF NOT EXISTS lookups_word ON lookups(word, looked_up);
     CREATE INDEX IF NOT EXISTS lookups_time ON lookups(looked_up);
@@ -56,6 +56,21 @@ STEPS = (
         owned_at INTEGER             -- set when the word is owned and leaves practice
     );
     """,
+    """
+    CREATE TABLE IF NOT EXISTS spellings (  -- how a bookmark is written, when not in small letters
+        word TEXT PRIMARY KEY, spelling TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS readings (   -- the meaning a sentence pointed to. The sentence is not kept
+        word TEXT PRIMARY KEY, sense_id TEXT NOT NULL, read_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS removed (    -- so the Lemma copy does not bring back what was removed here
+        kind TEXT NOT NULL,          -- "lookup" or "bookmark"
+        word TEXT NOT NULL,          -- "" means every word
+        removed_at INTEGER NOT NULL,
+        PRIMARY KEY (kind, word)
+    );
+    CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
+    """,
 )
 
 
@@ -84,10 +99,13 @@ def connect():
 
 
 def record(db, word, query, *, source="phone", now=None):
-    """Save one lookup, replacing the half-typed word it grew out of."""
+    """Save one lookup, replacing the half-typed word it grew out of.
+
+    The phone looks words up while you type. The laptop waits for Enter, so nothing there is half-typed.
+    """
     now = int(time.time() if now is None else now)
     last = db.execute("SELECT id, query, looked_up, source FROM lookups ORDER BY id DESC LIMIT 1").fetchone()
-    if last and last[3] == source and now - last[2] <= TYPING_GAP and query != last[1] and query.startswith(last[1]):
+    if source == "phone" and last and last[3] == source and now - last[2] <= TYPING_GAP and query != last[1] and query.startswith(last[1]):
         db.execute("DELETE FROM lookups WHERE id=?", (last[0],))
     db.execute("INSERT INTO lookups(word, query, looked_up, source) VALUES (?,?,?,?)",
                (word, query, now, source))
@@ -127,3 +145,63 @@ def want(db, word, yes, *, now=None):
         db.execute("INSERT OR IGNORE INTO wanted VALUES (?,?)", (word, int(time.time() if now is None else now)))
     else:
         db.execute("DELETE FROM wanted WHERE word=?", (word,))
+
+
+def forget(db, word=None, *, now=None):
+    """Remove one word from the history, or every word. Bookmarks and cards stay."""
+    chosen, values = ("", ()) if word is None else (" WHERE word=?", (word,))
+    db.execute(f"DELETE FROM lookups{chosen}", values)
+    db.execute(f"DELETE FROM readings{chosen}", values)
+    note_removal(db, "lookup", word or "", now)
+
+
+def note_reading(db, word, sense, *, now=None):
+    """Remember which meaning a sentence pointed to, for the word's flashcard."""
+    db.execute("INSERT OR REPLACE INTO readings VALUES (?,?,?)",
+               (word, sense, int(time.time() if now is None else now)))
+
+
+def note_removal(db, kind, word, now=None):
+    db.execute("INSERT OR REPLACE INTO removed VALUES (?,?,?)",
+               (kind, word, int(time.time() if now is None else now)))
+
+
+def removals(db, kind):
+    """Return a check: was this word removed after this moment?"""
+    found = dict(db.execute("SELECT word, removed_at FROM removed WHERE kind=?", (kind,)))
+    return lambda word, moment: moment <= max(found.get(word, -1), found.get("", -1))
+
+
+def bookmarks(db):
+    """Return (spelling, sense ID or None) for each bookmark, newest first."""
+    return db.execute("""SELECT coalesce(s.spelling, b.word), nullif(b.sense_id, '')
+        FROM bookmarks b LEFT JOIN spellings s ON s.word = b.word
+        ORDER BY b.saved_at DESC, b.rowid DESC""").fetchall()
+
+
+def bookmarked(db, word):
+    return db.execute("SELECT 1 FROM bookmarks WHERE word=?", (word,)).fetchone() is not None
+
+
+def bookmark(db, word, sense=None, spelling=None, *, now=None):
+    """Bookmark a word. One that is already there keeps its meaning."""
+    db.execute("INSERT OR IGNORE INTO bookmarks VALUES (?,?,?)",
+               (word, sense, int(time.time() if now is None else now)))
+    if spelling and spelling != word:
+        db.execute("INSERT OR IGNORE INTO spellings SELECT word, ? FROM bookmarks WHERE word=? AND sense_id IS ?",
+                   (spelling, word, sense))
+
+
+def remove_bookmark(db, word, *, now=None):
+    db.execute("DELETE FROM bookmarks WHERE word=?", (word,))
+    db.execute("DELETE FROM spellings WHERE word=?", (word,))
+    note_removal(db, "bookmark", word, now)
+
+
+def setting(db, name, default):
+    row = db.execute("SELECT value FROM settings WHERE name=?", (name,)).fetchone()
+    return row[0] if row else default
+
+
+def change_setting(db, name, value):
+    db.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", (name, value))
