@@ -18,7 +18,7 @@ It uses the dictionary Lemma already installed. Without one, it downloads and bu
 
 This uses [Render](https://render.com), a service that runs programs for you. It costs about $7.25 a month (December 2026). Your laptop keeps working as before until the last step has checked everything.
 
-1. Open [this setup page](https://dashboard.render.com/blueprint/new?repo=https://github.com/rohitdotonl/everyword), let Render see the `everyword` repository, and press **Deploy Blueprint**. This starts the cost.
+1. Open [this setup page](https://render.com/deploy?repo=https://github.com/rohitdotonl/everyword), let Render see the `everyword` repository, and press **Deploy Blueprint**. This starts the cost.
 2. When it is live, open **everyword** in Render. Copy its address, which ends in `.onrender.com`. Under **Environment**, copy the value of `EVERYWORD_KEY`. Treat it like a password.
 3. On the laptop, run the two lines below and paste the key when asked. The first time takes a few minutes, because the laptop sends the dictionary.
 
