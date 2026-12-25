@@ -2,7 +2,7 @@
 
 Look up a word on your phone or laptop while you read. Everyword shows the main meaning, says if the word is worth learning, and remembers every word you looked up.
 
-It runs on your laptop, so the laptop must be awake and on the same Wi-Fi as your phone. The full plan is in [everyword-handoff.md](everyword-handoff.md). Steps 1 to 3 of it are here: phone lookup, Practise and the Omarchy panel.
+It runs on your laptop, so the laptop must be awake and on the same Wi-Fi as your phone. The full plan is in [everyword-handoff.md](everyword-handoff.md). Steps 1 to 3 of it are here: phone lookup, Practise and the Omarchy panel. Kindle import comes in V2.
 
 ## Install
 

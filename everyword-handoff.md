@@ -1,6 +1,6 @@
 # Everyword: project handoff
 
-Read this first. It carries over a long planning chat. **The planning is finished and nothing is built.** The next action is at the end of Part 1.
+Read this first. It carries over a long planning chat. **Steps 1 to 3 are built. Kindle import has moved to V2, so the two-week trial comes next.** The next action is at the end of Part 1.
 
 # Part 1. Context and decisions
 
@@ -45,7 +45,7 @@ Underlining words on web pages. Book preview. Examples from own books. Recording
 - Picture version of the plan: https://claude.ai/artifact/2CFZzNW5NsSdPvjBbNANXP
 
 ## Next action
-Once Rohit confirms, create the private repository `everyword`, save this file in it, and build step 1, phone lookup. Creating the repository has been proposed but **not yet approved**.
+Rohit uses the phone page, Practise and the Omarchy panel for the two-week trial. Fix only what gets in the way. Remove Lemma from the laptop only when Rohit asks. Kindle import waits for V2.
 
 # Part 2. The plan
 
@@ -59,7 +59,7 @@ Once Rohit confirms, create the private repository `everyword`, save this file i
 
 **Reading on your laptop.** Select a word and press your shortcut, as you do with Lemma now. The panel looks and works the same, but it is now part of Everyword.
 
-**Reading on your Kindle.** Use its built-in dictionary as you do now. When you next plug it into your laptop, Everyword collects the words by itself.
+**Reading on your Kindle.** Use its built-in dictionary as you do now. In V2, Everyword will collect the words by itself when you plug it into your laptop.
 
 **When you have a few minutes.** Open Everyword and tap **Practise**. Stop whenever you like, or after 10 minutes when it stops by itself.
 
@@ -132,8 +132,7 @@ You can use the result of every step.
 | **1. Look up on your phone** | The first screen and your history. One command installs everything on the laptop, and it starts by itself from then on. Your existing Lemma words are copied in, so you don't start empty. Daily backups begin. | A meaning appears in under a second on home Wi-Fi |
 | **2. Practise** | The second screen, with all the rules above | Closing halfway loses no answers, and missed days add no cards |
 | **3. Omarchy panel** | Lemma's panel becomes Everyword's panel, using the same history as your phone. Its Practice button opens the Practise screen. | It does everything Lemma does today. Only then do we remove Lemma from your laptop. |
-| **4. Kindle** | Plug it in and your words arrive | Plugging it in twice adds nothing twice |
-| **5. Two-week trial** | You just use it. We fix whatever annoys you. | You skip fewer than 1 in 5 offered words |
+| **4. Two-week trial** | You just use it. We fix whatever annoys you. | You skip fewer than 1 in 5 offered words |
 
 There is no checking homework for you. Your Learn and Skip choices show whether the "worth learning" advice is good.
 
@@ -142,7 +141,8 @@ There is no checking homework for you. Your Learn and Skip choices show whether 
 1. **Cloud, moved up from last place.** Until then, phone lookup needs your laptop on and your phone on the same Wi-Fi. That is fine for testing, but it is the biggest inconvenience in this plan. We will compare prices first.
 2. **Plain explanations and modern examples** written by free AI models and checked before you see them.
 3. **Browser extension** for Brave and Firefox on the laptop, and Firefox on Android.
-4. **Later:** the jailbroken Kindle, and maybe word families and a weekly story.
+4. **Kindle import (V2).** Plug it in and your words arrive. It is ready when plugging it in twice adds nothing twice.
+5. **Later:** the jailbroken Kindle, and maybe word families and a weekly story.
 
 ## 7. Is it working?
 
@@ -168,7 +168,7 @@ There is no checking homework for you. Your Learn and Skip choices show whether 
   | `learning/` | History, advice, flashcards and review timing |
   | `web/` | The Look up and Practise screens |
   | `omarchy/` | Lemma's panel, copied in and connected to the shared history |
-  | `kindle/` | The Kindle reader. It never writes to the Kindle |
+  | `kindle/` | The Kindle reader, in V2. It never writes to the Kindle |
 
 - **Folders stay independent inside.** The dictionary knows nothing about your history, so any folder can still be replaced or published separately later.
 - **The old LexCore and Lemma repositories stay as they are,** as a safe copy. New work happens only in `everyword`.
@@ -176,4 +176,4 @@ There is no checking homework for you. Your Learn and Skip choices show whether 
 - **Choices:** Python on the system interpreter, one SQLite file, and the open-source `fsrs` package for review timing. Got it and Not yet map to its Good and Again ratings.
 - **Personal data stays outside the repository.** Every lookup and answer is kept, so review timing can be recalculated later. Each card keeps its own copy of the definition.
 - **Not kept:** books and sentences. A sentence is used once to guess the main meaning, then discarded.
-- **To check on your devices:** the Kindle's history file and automatic detection, the sound button in Firefox on Android, and whether the laptop's address on your Wi-Fi stays the same. A code you scan once will open the page on your phone.
+- **To check on your devices:** the Kindle's history file and automatic detection (V2), the sound button in Firefox on Android, and whether the laptop's address on your Wi-Fi stays the same. A code you scan once will open the page on your phone.
