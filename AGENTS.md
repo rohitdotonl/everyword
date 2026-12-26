@@ -1,6 +1,6 @@
 # Working on Everyword
 
-One person uses this. Ease of use and low upkeep come before features. Read [everyword-handoff.md](everyword-handoff.md) first, including the list of rejected ideas.
+One person uses this. Ease of use and low upkeep come before features. Read [everyword-handoff.md](everyword-handoff.md) first, including the list of rejected ideas and the next action. [MANUAL.md](MANUAL.md) says what runs where, and how to repair it. Keep it true when you change a command, the hosting or the cost.
 
 - `dictionary/` is copied from LexCore commit 71bea7d. It knows nothing about the user's words. `engine/` is unchanged. Of the builders, only those for the basic dictionary are here. The sentence models are used when they are already in the dictionary folder. To add them on a new laptop, run LexCore's own installer with `--senses`. It uses the same folder.
 - `learning/` holds the saved words, backups, the Lemma copy, and the choice of main meaning and advice (`words.py`).
@@ -19,6 +19,25 @@ One person uses this. Ease of use and low upkeep come before features. Read [eve
 - Never lose saved words. Change the tables by raising `VERSION` in `learning/store.py` and adding to `STEPS`. Never edit an old step.
 - On the laptop the page runs on plain http, so browser features that need https, such as `crypto.randomUUID`, are missing.
 - LexCore objects must stay on the thread that made them.
+
+## Working with Rohit
+
+- Rohit decides when to merge. A merge to `main` that touches the paths in `render.yaml` goes live on Render by itself once the tests pass, and the page is off for a few seconds. The laptop changes only when Rohit runs `everyword update`.
+- The words, the key and the laptop cannot be reached from a cloud session. Ask Rohit to run `everyword status` and paste the result. Never ask for the key, and never put it or any of Rohit's words in the repository.
+- The Render workspace also has another app. Do not touch it.
+
+## Known limits
+
+- **The full dictionary may stop building.** `dictionary/builders/sources.json` points to public files that change, and the checksums accept only the versions from December 2026. Kaikki plans to remove `english.gz`. Laptops and the cloud that have the dictionary are not affected.
+- **This can also block updates to Render.** GitHub builds the same dictionary for its tests and drops its saved copy after 7 days without use. If the build then fails, the tests fail and Render does not update. The fix is to keep a finished dictionary somewhere private. Rohit has not decided on this yet. Do not skip the tests.
+- There is no automatic copy of the words outside the laptop and the Render account.
+- Nothing tells Rohit that sync or backups have stopped, except `everyword status`. A higher `VERSION` in the cloud pauses fetching on the laptop until `everyword update`.
+- The sentence models run from `_lexcore_ettin` in the folder of one Python version. A new Python version on the laptop turns them off until LexCore's installer runs again.
+- Sending a different dictionary needs room for the old and new copies together on the 1 GB disk. One copy was about 400 MB in the tests.
+- Some words have no spare sentence for the 90-day test, so they are shown alone: 19 of 52 checked.
+- Not yet confirmed on Rohit's devices: the sound buttons, and choosing a meaning from a sentence with the models.
+
+## Tests
 
 Tests use a temporary home folder and an 80-word dictionary. GitHub also checks the advice and meanings against the full dictionary (`tests/test_real_words.py`), which runs locally too when the dictionary is installed.
 
