@@ -168,6 +168,21 @@ class Cloud(HomeTest):
             self.dictionary()
         self.assertFalse(self.cloud.hello()["ready"])
 
+    def test_a_dictionary_that_does_not_fit_leaves_room_for_words(self):
+        full = type("Usage", (), {"free": cloud.ROOM})
+        with patch.object(cloud.shutil, "disk_usage", return_value=full), patch.object(link.time, "sleep"), \
+                self.assertRaisesRegex(link.Unreachable, "no room"):
+            self.dictionary()
+        self.assertFalse((self.far / "dictionary-incoming").exists())
+        self.dictionary()
+        self.assertTrue(self.cloud.hello()["ready"])
+
+    def test_the_laptop_hears_about_the_clouds_backups(self):
+        self.assertIsNone(self.cloud.hello()["backup"])
+        (self.far / "everyword/backups").mkdir(parents=True)
+        (self.far / "everyword/backups/2026-12-26.sqlite3").touch()
+        self.assertEqual(self.cloud.hello()["backup"], "2026-12-26")
+
     # Moving
 
     def fill(self, db):

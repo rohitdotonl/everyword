@@ -19,7 +19,7 @@ from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import ProxyHandler, build_opener
 
-from learning import backup, lemma, practice, store, words
+from learning import backup, lemma, offsite, practice, store, words
 from lexcore import LexCore, audio, normalized
 
 PORT = int(os.environ.get("EVERYWORD_PORT") or 8765)
@@ -294,6 +294,7 @@ def serve():
     def every_hour():
         while True:
             app.housekeeping()
+            offsite.weekly()
             time.sleep(3600)
 
     threading.Thread(target=every_hour, daemon=True).start()

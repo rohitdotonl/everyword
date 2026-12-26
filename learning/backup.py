@@ -61,12 +61,13 @@ def daily(today=None):
     return target
 
 
-def restore(name=None):
-    """Replace your words with a backup, the newest by default. Stop the server first."""
-    choices = backups()
-    source = folder() / f"{name}.sqlite3" if name else (choices[-1] if choices else None)
-    if source not in choices:
-        raise SystemExit("No such backup. Available: " + (", ".join(p.stem for p in choices) or "none yet"))
+def restore(name=None, source=None):
+    """Replace your words with a backup, the newest by default, or with another file. Stop the server first."""
+    if not source:
+        choices = backups()
+        source = folder() / f"{name}.sqlite3" if name else (choices[-1] if choices else None)
+        if source not in choices:
+            raise SystemExit("No such backup. Available: " + (", ".join(p.stem for p in choices) or "none yet"))
     if not healthy(source):
         raise SystemExit(f"{source} is damaged. Choose an older one.")
     current = store.library()

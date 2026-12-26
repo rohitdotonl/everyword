@@ -1,5 +1,6 @@
 """Everyword on this laptop: install, start, connect a phone, update, back up, restore."""
 import argparse
+from datetime import date, timedelta
 from getpass import getpass
 import os
 from pathlib import Path
@@ -15,7 +16,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(ROOT / "dictionary/engine")]
 
-from learning import backup, store, sync
+from learning import backup, offsite, store, sync
 from omarchy import client
 from web import link as clouds
 from web import qrcodegen, server
@@ -27,6 +28,7 @@ UNIT = """[Unit]
 Description=Everyword
 
 [Service]
+Environment="PATH={path}"
 ExecStart="{python}" "{script}" serve
 Restart=on-failure
 RestartSec=5
@@ -113,7 +115,8 @@ def install():
     backup.daily()
     unit = config_home() / "systemd/user" / SERVICE
     unit.parent.mkdir(parents=True, exist_ok=True)
-    unit.write_text(UNIT.format(python=sys.executable, script=ROOT / "everyword.py"))
+    unit.write_text(UNIT.format(python=sys.executable, script=ROOT / "everyword.py",
+                                path=os.environ.get("PATH", os.defpath).replace("%", "%%")))
     command = Path.home() / ".local/bin/everyword"
     command.parent.mkdir(parents=True, exist_ok=True)
     command.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{ROOT / "everyword.py"}" "$@"\n')
@@ -126,9 +129,23 @@ def install():
         raise SystemExit(f"Everyword did not start. To see why: journalctl --user -u {SERVICE} -n 20")
     print("Everyword: running, and it starts by itself when you log in")
     install_panel()
+    weekly_copy()
     if not in_cloud:  # Phones on the Wi-Fi connect to this laptop.
         open_firewall()
         link()
+
+
+def weekly_copy():
+    """Send the weekly copy if it is time, and say how it went."""
+    try:
+        if offsite.due():
+            offsite.copy()
+        if offsite.marker().exists():
+            print(f"Weekly copy: newest {offsite.marker().read_text()[:10]}, in your private GitHub repository {offsite.REPOSITORY}")
+        else:
+            print("Weekly copy: starts when you have words")
+    except (offsite.Failed, sqlite3.Error, OSError, RuntimeError) as error:
+        print(f"Weekly copy: NOT made. {error}\n  Everything else works. If GitHub is signed out, run: gh auth login")
 
 
 def running():
@@ -191,10 +208,15 @@ def cloud(address=None, keep=None, off=False):
         there = saved
     else:
         raise SystemExit("Add the address of your cloud, such as: everyword cloud https://everyword-abcd.onrender.com")
-    there.hello()
+    ready = there.hello()["ready"]
     print("Sending the dictionary. This is needed once, and takes a few minutes")
-    there.send_dictionary(lambda done: print(f"\r  {done:.0%}", end="", flush=True))
-    print("\r  done")
+    try:
+        there.send_dictionary(lambda done: print(f"\r  {done:.0%}", end="", flush=True))
+        print("\r  done")
+    except clouds.Unreachable as error:
+        if not ready:
+            raise
+        print(f"\r  The cloud keeps the dictionary it has. {error}")
     if saved and saved.address == there.address and not keep:
         there.remember()
         there.sync()
@@ -212,13 +234,36 @@ def cloud(address=None, keep=None, off=False):
     link()
 
 
-def restore(name):
+def bring_back(cloud):
+    """Replace a damaged file on this laptop with the cloud's words, which are the newest."""
+    run("systemctl", "--user", "stop", SERVICE)
+    try:
+        broken, kept = store.library(), backup.folder() / "damaged.sqlite3"
+        kept.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        broken.replace(kept)
+        for extra in ("-journal", "-wal", "-shm"):
+            broken.with_name(broken.name + extra).unlink(missing_ok=True)
+        clouds.move_in(cloud, "cloud")
+    finally:
+        run("systemctl", "--user", "start", SERVICE)
+    print(f"The words on this laptop were damaged, so they came back from the cloud. The damaged file is {kept}")
+
+
+def restore(name, github=False):
+    source = None
+    if github:
+        name, source = offsite.fetch()
     cloud = clouds.Cloud.saved()
+    if cloud and store.library().exists() and not backup.healthy(store.library()):
+        bring_back(cloud)
+        if not (name or source):
+            return
     if cloud:
         cloud.sync()  # So the copy kept from before is complete. Without the cloud, stop here.
     run("systemctl", "--user", "stop", SERVICE)
     try:
-        print(f"Restored {backup.restore(name)}")
+        backup.restore(name, source)
+        print(f"Restored the words from {name or backup.backups()[-1].stem}")
         if cloud:
             with store.connect() as db:
                 db.execute("DELETE FROM changes")  # From before the restore.
@@ -235,6 +280,9 @@ def status():
         try:
             cloud.sync()
             print(f"Cloud: connected, and it has the same words as this laptop, at {cloud.address}")
+            newest = cloud.hello().get("backup")
+            late = not newest or newest < str(date.today() - timedelta(days=2))
+            print(f"Backups in the cloud: {'NOT up to date, ' if late else ''}newest {newest or 'none yet'}")
         except (clouds.Unreachable, sync.Refused) as error:
             print(f"Cloud: NOT up to date. {error}\n  Changes waiting on this laptop: {len(sync.waiting())}")
     else:
@@ -247,6 +295,7 @@ def status():
         print(f"History: CANNOT be opened ({error}). To put back the newest backup: everyword restore")
     copies = backup.backups()
     print(f"Backups: {len(copies)}, newest {copies[-1].stem if copies else 'none yet'}, in {backup.folder()}")
+    weekly_copy()
 
 
 def serve():
@@ -259,6 +308,7 @@ def serve():
     def every_hour():
         while True:
             app.housekeeping()
+            offsite.weekly()
             time.sleep(3600)
 
     threading.Thread(target=every_hour, daemon=True).start()
@@ -280,6 +330,7 @@ def main():
         action = actions.add_parser(name, help=text)
         if name == "restore":
             action.add_argument("date", nargs="?", help="such as 2027-01-31. The newest if left out")
+            action.add_argument("--github", action="store_true", help="use the newest weekly copy from GitHub")
         if name == "cloud":
             action.add_argument("address", nargs="?", help="such as https://everyword-abcd.onrender.com")
             action.add_argument("--keep", choices=("cloud", "laptop"), help="whose words to keep, when both have some")
@@ -290,7 +341,7 @@ def main():
     elif args.action == "cloud":
         cloud(args.address, args.keep, args.off)
     elif args.action == "restore":
-        restore(args.date)
+        restore(args.date, args.github)
     else:
         globals()[args.action]()
 
@@ -298,7 +349,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (clouds.Unreachable, sync.Refused) as error:
+    except (clouds.Unreachable, sync.Refused, offsite.Failed) as error:
         raise SystemExit(str(error)) from error
     except subprocess.CalledProcessError as error:
         raise SystemExit(f"This step failed: {' '.join(map(str, error.cmd))}") from error

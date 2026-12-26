@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 
-from learning import store
+from learning import store, watch
 from lexcore import LexCore, normalized
 from lexcore.audio import play_recording, speak
 
@@ -134,6 +134,7 @@ def dispatch(engine, action, argument="", context="", span=None, *, on_preview=N
             "history": history,
             "historyEnabled": enabled,
             "parts": {word: engine.analyze(word)["parts"][:3] for word in history},
+            "trouble": watch.trouble(),
         }
     if action in ("enableHistory", "disableHistory", "clearHistory"):
         with store.connect() as db:

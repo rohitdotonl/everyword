@@ -10,9 +10,10 @@ For Rohit, after a break. Checked on 26 December 2026. [README.md](README.md) ex
 | The computer it runs on | [`everyword-lm3c` in Render](https://dashboard.render.com/web/srv-dcnfpnkipgvc73cd854g) (service ID `srv-dcnfpnkipgvc73cd854g`) |
 | The key, which is like a master password | [Environment page in Render](https://dashboard.render.com/web/srv-dcnfpnkipgvc73cd854g/env), named `EVERYWORD_KEY` |
 | All the code, the plan and this manual | https://github.com/rohitdotonl/everyword (private) |
+| The weekly copy of your words | https://github.com/rohitdotonl/everyword-words (private) |
 | Is everything working? | Run `everyword status` on the laptop |
 
-You only need your **GitHub** and **Render** logins. Everything else can be found from those two.
+You only need your **GitHub** and **Render** logins. Everything else can be found from those two. **Check once that you can sign in to both from your phone,** without the laptop. If you use a code or passkey that exists only on the laptop, losing it would lock you out. Both sites can give you recovery codes to keep somewhere safe.
 
 ## How the parts connect
 
@@ -21,11 +22,13 @@ flowchart TB
     phone["Phone<br>Look up and Practise"]
     render["Render, always on<br>Phone page + main copy of your words"]
     laptop["Laptop<br>Omarchy panel + full copy of your words"]
-    github["GitHub<br>All the code, no words and no key"]
+    github["GitHub: everyword<br>All the code, no words and no key"]
+    copy["GitHub: everyword-words<br>A weekly copy of your words"]
     phone <-->|internet| render
     render <-->|"sync, within about a minute"| laptop
     github -->|updates by itself| render
     github -->|everyword update| laptop
+    laptop -->|once a week| copy
 ```
 
 - **Laptop off?** The phone still works.
@@ -34,9 +37,9 @@ flowchart TB
 
 | Outside the repository | Where it is |
 | --- | --- |
-| Your words and their backups | On Render, and in `~/.local/share/everyword` on the laptop |
+| Your words and their backups | On Render, in `~/.local/share/everyword` on the laptop, and in the `everyword-words` repository |
 | The key | In Render, and in `cloud.json` in that same laptop folder |
-| The dictionary, too big for GitHub's normal files | On Render, and in `~/.local/share/dictionary` on the laptop |
+| The dictionary, too big for GitHub's normal files | On Render, in `~/.local/share/dictionary` on the laptop, and a safe copy under [Releases](https://github.com/rohitdotonl/everyword/releases) |
 | Your keyboard shortcut | `~/.config/hypr/bindings.lua` on the laptop |
 
 ## Everyday commands
@@ -58,13 +61,8 @@ You never have to update or make a backup yourself.
 ## Backups
 
 - The laptop and Render each make a copy every day. They keep 30 days, then one a month for two years.
-- Render also copies its whole disk every day and keeps 7 days. To use one, open the service, then **Disk**. This throws away everything newer.
-- **There is no automatic copy outside the laptop and Render.** If you lose the laptop, Render has the only one until you set up a new laptop. To keep one more, copy the backups to a USB drive now and then. Change `DRIVE` to its name. This does not copy the key:
-
-```sh
-tar -C ~/.local/share/everyword -cf /run/media/$USER/DRIVE/everyword-words.tar backups
-```
-
+- Render also copies its whole disk every day and keeps 7 days. To use one, open the service, then **Disk**. This throws away everything newer, so use it only if the laptop is gone too. While you have the laptop, `everyword cloud --keep laptop` puts its words back in the cloud.
+- **Once a week, the laptop sends a copy to a second private GitHub repository,** [everyword-words](https://github.com/rohitdotonl/everyword-words). So your words survive even if you lose both the laptop and Render. `everyword restore --github` puts the newest one back.
 - `everyword restore` changes the words on the laptop **and** in the cloud. The words from before are kept in `~/.local/share/everyword/backups/before-restore.sqlite3`.
 
 ## When something goes wrong
@@ -75,9 +73,11 @@ tar -C ~/.local/share/everyword -cf /run/media/$USER/DRIVE/everyword-words.tar b
 
 **`everyword status` says "NOT up to date".** Your words are safe and waiting on the laptop. The message says what to do. If it only says it can't reach the cloud, check the internet, then Render.
 
-**You want to be sure that sync works.** Nothing warns you if the laptop stops syncing. Run `everyword status` now and then. After some updates on Render, the laptop also needs `everyword update` before it gets new words from the phone. Nothing is lost while it waits.
+**The panel says that syncing or a copy has stopped.** It says this only after you have opened the panel on three days without success, so a holiday does not count. Run `everyword status`, which gives the reason and tries again. Often the answer is `everyword update`, or `gh auth login` if GitHub is signed out. Nothing is lost while it waits.
 
-**The panel says it cannot check the sentence.** If this starts after a system update, Python probably has a new version, and the sentence models must be installed again for it. Ask an agent. Everything else keeps working.
+**The words on the laptop cannot be opened.** Run `everyword restore`. It fetches them from the cloud, and keeps the damaged file.
+
+**The panel says "Some context checks are unavailable".** If this starts after a system update, Python probably has a new version, and the sentence models must be installed again for it. Ask an agent. Everything else keeps working.
 
 **You lost your phone.** Sign every phone out by changing the key:
 1. Run `openssl rand -hex 32` to make a new key. A key shorter than 32 characters stops Everyword from starting.
@@ -90,15 +90,14 @@ tar -C ~/.local/share/everyword -cf /run/media/$USER/DRIVE/everyword-words.tar b
 
 What is saved on the lost laptop can still be read by someone who gets into it. Then, on the new laptop:
 1. Sign in to GitHub with `gh auth login`.
-2. If you saved a copy of the dictionary (see below), put it back first.
-3. Install, then connect. Your words come back from the cloud.
+2. Install, then connect. Your words come back from the cloud.
 
 ```sh
 gh repo clone rohitdotonl/everyword ~/everyword && ~/everyword/install.sh
 everyword cloud https://everyword-lm3c.onrender.com
 ```
 
-4. Add the keyboard shortcut again. The lines are in the [README](README.md#the-panel-on-your-laptop).
+3. Add the keyboard shortcut again. The lines are in the [README](README.md#the-panel-on-your-laptop).
 
 **You need to sign in a phone and have no laptop.** On any computer with a terminal, run this and paste the key:
 
@@ -115,23 +114,21 @@ mv ~/.local/share/everyword/cloud.json ~/.local/share/everyword/cloud-old.json
 ~/everyword/install.sh
 ```
 
+**The laptop and Render are both gone.** On a new laptop, sign in with `gh auth login`, then get your words back from the weekly copy. You lose at most what is newer than that copy.
+
+```sh
+gh repo clone rohitdotonl/everyword ~/everyword && ~/everyword/install.sh
+everyword restore --github
+```
+
 To start a new cloud from the laptop's words, follow [Move to the cloud](README.md#move-to-the-cloud).
 
-## Save a copy of the dictionary once
+## The dictionary's safe copy
 
-**This is the one weak spot.** A new laptop builds the dictionary from public downloads. The installer accepts only the exact files it was made with, and stops with "Source changed" if one is different. The biggest one, from [Kaikki](https://kaikki.org/dictionary/English/), is marked "will be removed in the near future". The build worked on 25 December 2026, but may not work in a few months.
+The public files the dictionary was built from change, and [the biggest one](https://kaikki.org/dictionary/English/) is due to be removed. So a finished copy is kept in this repository, under [Releases](https://github.com/rohitdotonl/everyword/releases), and a new laptop downloads that. You have nothing to do.
 
-Your words are not at risk, and the phone page keeps working. To be safe on a new laptop, save the finished dictionary to a USB drive. Change `DRIVE` to its name:
-
-```sh
-tar -C ~/.local/share -cf /run/media/$USER/DRIVE/everyword-dictionary.tar dictionary
-```
-
-To put it back on a new laptop, before installing:
-
-```sh
-mkdir -p ~/.local/share && tar -C ~/.local/share -xf /run/media/$USER/DRIVE/everyword-dictionary.tar
-```
+- **Do not delete the release** named "Finished dictionary".
+- **Keep this repository private.** The dictionary mixes sources with different licences, and some may not be shared.
 
 ## Removing Lemma
 

@@ -56,6 +56,7 @@ KeyboardPanel {
   property int libraryLimit: 60
   property bool showingRecent: false
   property var daily: ({})
+  property string trouble: ""
   readonly property var libraryWords: {
     const all = libraryData[libraryView] || []
     const query = libraryFilter.trim().toLocaleLowerCase()
@@ -438,6 +439,7 @@ KeyboardPanel {
     if (job.action === "recent") {
       if (!opened || libraryOpen || searchValue || statusKey) return
       daily = data.daily || ({})
+      trouble = data.trouble || ""
       saveDraft()
       clearResult()
       showingRecent = true
@@ -1758,6 +1760,16 @@ KeyboardPanel {
         x: scroll.LayoutMirroring.enabled && scroll.interactive ? scroll.scrollbarGutter : 0
         width: Math.max(1, scroll.width - (scroll.interactive ? scroll.scrollbarGutter : 0))
         spacing: Style.space(7)
+
+        Label {
+          Layout.fillWidth: true
+          Layout.leftMargin: panel.inset
+          Layout.rightMargin: panel.inset
+          Layout.topMargin: Style.space(16)
+          visible: panel.showingRecent && !panel.libraryOpen && !!panel.trouble
+          text: visible ? strings.t("trouble." + panel.trouble) : ""
+          wrapMode: Text.Wrap
+        }
 
         ColumnLayout {
           Layout.fillWidth: true

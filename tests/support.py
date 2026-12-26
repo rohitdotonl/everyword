@@ -53,7 +53,7 @@ class HomeTest(unittest.TestCase):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home = Path(folder.name)
-        clean = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "EVERYWORD_", "DICTIONARY_"))}
+        clean = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "EVERYWORD_", "DICTIONARY_", "GH_", "GITHUB_TOKEN"))}
         environment = patch.dict(os.environ, dict(clean, HOME=folder.name), clear=True)
         environment.start()
         self.addCleanup(environment.stop)
