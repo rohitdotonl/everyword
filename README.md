@@ -14,7 +14,7 @@ Run this on the laptop:
 gh repo clone rohitdotonl/everyword ~/everyword && ~/everyword/install.sh
 ```
 
-It uses the dictionary Lemma already installed. Without one, it downloads and builds it, which takes about 10 minutes. If that stops with "Source changed", see [the manual](MANUAL.md#save-a-copy-of-the-dictionary-once). It may ask for your password once, to let your phone through the laptop's firewall (the part that blocks other devices). From then on Everyword starts by itself.
+It uses the dictionary Lemma already installed. Without one, it downloads a finished copy from this repository, about 300 MB. If that fails, it builds one, which takes about 10 minutes. It may ask for your password once, to let your phone through the laptop's firewall (the part that blocks other devices). From then on Everyword starts by itself.
 
 ## Move to the cloud
 

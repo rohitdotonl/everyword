@@ -28,8 +28,8 @@ One person uses this. Ease of use and low upkeep come before features. Read [eve
 
 ## Known limits
 
-- **The full dictionary may stop building.** `dictionary/builders/sources.json` points to public files that change, and the checksums accept only the versions from December 2026. Kaikki plans to remove `english.gz`. Laptops and the cloud that have the dictionary are not affected.
-- **This can also block updates to Render.** GitHub builds the same dictionary for its tests and drops its saved copy after 7 days without use. If the build then fails, the tests fail and Render does not update. The fix is to keep a finished dictionary somewhere private. Rohit has not decided on this yet. Do not skip the tests.
+- **The dictionary may no longer build from its sources.** `dictionary/builders/sources.json` points to public files that change, and the checksums accept only the versions from December 2026. Kaikki plans to remove `english.gz`. So `dictionary/prepare.py` first downloads a finished copy from the private release named in `COPY`, and builds only if that fails. The `keep` job in GitHub makes that release when it is missing.
+- If you change the builders, raise the number in `COPY`. Otherwise laptops and tests go on using the old copy. This needs a working build, so sources that are gone must be replaced first.
 - There is no automatic copy of the words outside the laptop and the Render account.
 - Nothing tells Rohit that sync or backups have stopped, except `everyword status`. A higher `VERSION` in the cloud pauses fetching on the laptop until `everyword update`.
 - The sentence models run from `_lexcore_ettin` in the folder of one Python version. A new Python version on the laptop turns them off until LexCore's installer runs again.

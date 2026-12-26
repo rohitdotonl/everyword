@@ -60,5 +60,40 @@ jobs:
           path: .test-data
           key: dictionary-${{ hashFiles('dictionary/builders/**', 'dictionary/engine/**') }}
       - run: python3 dictionary/prepare.py
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: python3 -m unittest discover -s tests -p test_real_words.py -v
       - run: python3 -m unittest discover -s tests -p test_panel.py -v
+  # Keep the finished dictionary in a private release, because its public sources change and disappear.
+  keep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: full  # It leaves the dictionary in the cache
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    env:
+      DICTIONARY_DATA: ${{ github.workspace }}/.test-data
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: copy
+        run: |
+          name=$(sed -n 's/^COPY = "\([^"]*\)".*/\1/p' dictionary/prepare.py)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          if gh release view "$name" --json assets --jq '.assets[].name' | grep -qx "$name.tar.gz"; then echo "here=yes" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.copy.outputs.here != 'yes'
+        uses: actions/cache/restore@v5
+        with:
+          path: .test-data
+          key: dictionary-${{ hashFiles('dictionary/builders/**', 'dictionary/engine/**') }}
+          fail-on-cache-miss: true
+      - if: steps.copy.outputs.here != 'yes'
+        env:
+          NAME: ${{ steps.copy.outputs.name }}
+        run: |
+          python3 dictionary/prepare.py --pack "$NAME.tar.gz"
+          gh release view "$NAME" > /dev/null 2>&1 || gh release create "$NAME" --target "$GITHUB_SHA" --title "Finished dictionary" --notes "The installer downloads this. Do not delete it, and keep this repository private: its sources have different licences."
+          gh release upload "$NAME" "$NAME.tar.gz" --clobber

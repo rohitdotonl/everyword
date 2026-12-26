@@ -36,7 +36,7 @@ flowchart TB
 | --- | --- |
 | Your words and their backups | On Render, and in `~/.local/share/everyword` on the laptop |
 | The key | In Render, and in `cloud.json` in that same laptop folder |
-| The dictionary, too big for GitHub's normal files | On Render, and in `~/.local/share/dictionary` on the laptop |
+| The dictionary, too big for GitHub's normal files | On Render, in `~/.local/share/dictionary` on the laptop, and a safe copy under [Releases](https://github.com/rohitdotonl/everyword/releases) |
 | Your keyboard shortcut | `~/.config/hypr/bindings.lua` on the laptop |
 
 ## Everyday commands
@@ -77,7 +77,7 @@ tar -C ~/.local/share/everyword -cf /run/media/$USER/DRIVE/everyword-words.tar b
 
 **You want to be sure that sync works.** Nothing warns you if the laptop stops syncing. Run `everyword status` now and then. After some updates on Render, the laptop also needs `everyword update` before it gets new words from the phone. Nothing is lost while it waits.
 
-**The panel says it cannot check the sentence.** If this starts after a system update, Python probably has a new version, and the sentence models must be installed again for it. Ask an agent. Everything else keeps working.
+**The panel says "Some context checks are unavailable".** If this starts after a system update, Python probably has a new version, and the sentence models must be installed again for it. Ask an agent. Everything else keeps working.
 
 **You lost your phone.** Sign every phone out by changing the key:
 1. Run `openssl rand -hex 32` to make a new key. A key shorter than 32 characters stops Everyword from starting.
@@ -90,15 +90,14 @@ tar -C ~/.local/share/everyword -cf /run/media/$USER/DRIVE/everyword-words.tar b
 
 What is saved on the lost laptop can still be read by someone who gets into it. Then, on the new laptop:
 1. Sign in to GitHub with `gh auth login`.
-2. If you saved a copy of the dictionary (see below), put it back first.
-3. Install, then connect. Your words come back from the cloud.
+2. Install, then connect. Your words come back from the cloud.
 
 ```sh
 gh repo clone rohitdotonl/everyword ~/everyword && ~/everyword/install.sh
 everyword cloud https://everyword-lm3c.onrender.com
 ```
 
-4. Add the keyboard shortcut again. The lines are in the [README](README.md#the-panel-on-your-laptop).
+3. Add the keyboard shortcut again. The lines are in the [README](README.md#the-panel-on-your-laptop).
 
 **You need to sign in a phone and have no laptop.** On any computer with a terminal, run this and paste the key:
 
@@ -117,21 +116,12 @@ mv ~/.local/share/everyword/cloud.json ~/.local/share/everyword/cloud-old.json
 
 To start a new cloud from the laptop's words, follow [Move to the cloud](README.md#move-to-the-cloud).
 
-## Save a copy of the dictionary once
+## The dictionary's safe copy
 
-**This is the one weak spot.** A new laptop builds the dictionary from public downloads. The installer accepts only the exact files it was made with, and stops with "Source changed" if one is different. The biggest one, from [Kaikki](https://kaikki.org/dictionary/English/), is marked "will be removed in the near future". The build worked on 25 December 2026, but may not work in a few months.
+The public files the dictionary was built from change, and [the biggest one](https://kaikki.org/dictionary/English/) is due to be removed. So a finished copy is kept in this repository, under [Releases](https://github.com/rohitdotonl/everyword/releases), and a new laptop downloads that. You have nothing to do.
 
-Your words are not at risk, and the phone page keeps working. To be safe on a new laptop, save the finished dictionary to a USB drive. Change `DRIVE` to its name:
-
-```sh
-tar -C ~/.local/share -cf /run/media/$USER/DRIVE/everyword-dictionary.tar dictionary
-```
-
-To put it back on a new laptop, before installing:
-
-```sh
-mkdir -p ~/.local/share && tar -C ~/.local/share -xf /run/media/$USER/DRIVE/everyword-dictionary.tar
-```
+- **Do not delete the release** named "Finished dictionary".
+- **Keep this repository private.** The dictionary mixes sources with different licences, and some may not be shared.
 
 ## Removing Lemma
 
