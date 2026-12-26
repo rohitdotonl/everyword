@@ -59,6 +59,12 @@ You never have to update or make a backup yourself.
 
 - The laptop and Render each make a copy every day. They keep 30 days, then one a month for two years.
 - Render also copies its whole disk every day and keeps 7 days. To use one, open the service, then **Disk**. This throws away everything newer.
+- **There is no automatic copy outside the laptop and Render.** If you lose the laptop, Render has the only one until you set up a new laptop. To keep one more, copy the backups to a USB drive now and then. Change `DRIVE` to its name. This does not copy the key:
+
+```sh
+tar -C ~/.local/share/everyword -cf /run/media/$USER/DRIVE/everyword-words.tar backups
+```
+
 - `everyword restore` changes the words on the laptop **and** in the cloud. The words from before are kept in `~/.local/share/everyword/backups/before-restore.sqlite3`.
 
 ## When something goes wrong
@@ -69,12 +75,20 @@ You never have to update or make a backup yourself.
 
 **`everyword status` says "NOT up to date".** Your words are safe and waiting on the laptop. The message says what to do. If it only says it can't reach the cloud, check the internet, then Render.
 
+**You want to be sure that sync works.** Nothing warns you if the laptop stops syncing. Run `everyword status` now and then. After some updates on Render, the laptop also needs `everyword update` before it gets new words from the phone. Nothing is lost while it waits.
+
+**The panel says it cannot check the sentence.** If this starts after a system update, Python probably has a new version, and the sentence models must be installed again for it. Ask an agent. Everything else keeps working.
+
 **You lost your phone.** Sign every phone out by changing the key:
 1. Run `openssl rand -hex 32` to make a new key. A key shorter than 32 characters stops Everyword from starting.
 2. Put it in `EVERYWORD_KEY` on the [Environment page](https://dashboard.render.com/web/srv-dcnfpnkipgvc73cd854g/env), and save and deploy.
 3. Run `everyword cloud https://everyword-lm3c.onrender.com`, paste the new key, and scan the code with your new phone.
 
-**You lost your laptop.** Your words are on Render and your phone keeps working. If someone else may have the laptop, change the key first, as above. On the new laptop:
+**You lost your laptop.** Your words are on Render and your phone keeps working. But the laptop holds the key, and probably your GitHub and Render logins. So first, from your phone or any computer:
+1. In [GitHub](https://github.com/settings/sessions) and in Render, sign out the lost laptop and change your passwords. Under [Applications](https://github.com/settings/applications) in GitHub, also revoke **GitHub CLI**.
+2. In Render, change `EVERYWORD_KEY` on the [Environment page](https://dashboard.render.com/web/srv-dcnfpnkipgvc73cd854g/env) to a new one of at least 32 random letters and numbers, and save and deploy. The laptop can no longer reach your words in the cloud. **This signs your phone out too.** Signing in again needs the new laptop, or any computer with a terminal (see the next problem).
+
+What is saved on the lost laptop can still be read by someone who gets into it. Then, on the new laptop:
 1. Sign in to GitHub with `gh auth login`.
 2. If you saved a copy of the dictionary (see below), put it back first.
 3. Install, then connect. Your words come back from the cloud.
