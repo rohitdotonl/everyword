@@ -123,10 +123,33 @@ class Install(HomeTest):
         self.assertEqual(restored.returncode, 0, restored.stderr)
         self.assertEqual(everyword.sync.contents(everyword.sync.snapshot())["lookups"],
                          everyword.sync.contents(cloud.fetch())["lookups"])
+        # A damaged file on the laptop comes back from the cloud, which has the newest words.
+        for word in ("bank", "fox"):  # The backup was from before these.
+            save(word)
+        soon(lambda: words(gzip.decompress(cloud.call("GET", "library")[1])) == {"bank", "fox"})
+        store.library().write_bytes(b"broken")
+        repaired = self.run_it(command, "restore")
+        self.assertEqual(repaired.returncode, 0, repaired.stderr)
+        self.assertIn("came back from the cloud", repaired.stdout)
+        with store.connect() as db:
+            self.assertEqual(set(store.recent(db)), {"bank", "fox"})
+        self.assertIn("same words", self.run_it(command, "status").stdout)
         back = self.run_it(command, "cloud", "--off")
         self.assertEqual(back.returncode, 0, back.stderr)
         soon(lambda: "Phone page: running" in self.run_it(command, "status").stdout)
         self.assertFalse(store.cloud_file().exists())
+        # The cloud disappears for good while in use. The manual says how to go on without it.
+        with patch.object(everyword.clouds, "check_address", return_value=home), \
+                patch.object(everyword, "getpass", return_value="k" * 40), patch("builtins.print"):
+            everyword.cloud("somewhere", keep="laptop")
+        remote.terminate()
+        remote.wait()
+        self.assertNotEqual(self.run_it(command, "cloud", "--off").returncode, 0)
+        store.cloud_file().rename(store.folder() / "cloud-old.json")
+        self.assertEqual(self.run_it(command, "install").returncode, 0)
+        status = self.run_it(command, "status").stdout
+        self.assertIn("Phone page: running", status)
+        self.assertIn("2 lookups of 2 words", status)
 
     def omarchy(self, bar):
         """Stand-ins for Omarchy's commands. `bar` is what "omarchy-bar put" does."""

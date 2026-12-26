@@ -106,13 +106,13 @@ o.bind("SUPER + CTRL + SHIFT + J", "Look up selected word", "omarchy-shell every
 | `everyword cloud ADDRESS` | Moves to the cloud, or repairs the connection |
 | `everyword status` | Checks that it is running, and counts words and backups |
 | `everyword update` | Gets the newest version. You never have to |
-| `everyword restore` | Puts back the newest backup. Add a date, such as `2027-01-31`, for an older one |
+| `everyword restore` | Puts back the newest backup. Add a date, such as `2027-01-31`, for an older one, or `--github` for the newest weekly copy |
 
 ## Your words and backups
 
 Your words are in `~/.local/share/everyword`, outside this repository. A backup is made every day the laptop is on, in the `backups` folder there. The last 30 are kept, and then one a month for two years. Without the cloud they are all on the same laptop, so they protect against mistakes and damaged files, not against losing the laptop.
 
-With the cloud, your words are in both places, each with its own daily backups. Render also copies its whole disk every day and keeps 7 days. If the cloud ever loses words, the laptop notices, keeps its own, and says so in `everyword status`.
+With the cloud, your words are in both places, each with its own daily backups. Render also copies its whole disk every day and keeps 7 days. Once a week the laptop also sends a copy to your private GitHub repository `everyword-words`. If the cloud ever loses words, the laptop notices, keeps its own, and says so in `everyword status`.
 
 Words and bookmarks from Lemma are copied in when Everyword starts, and every hour after that. Lemma itself is not changed, and both panels can be on the bar. A word you remove in Everyword does not come back from Lemma unless you look it up there again.
 

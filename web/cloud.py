@@ -10,10 +10,11 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import threading
 import time
 
-from learning import store, sync
+from learning import backup, store, sync
 from lexcore import data_path
 
 from . import server
@@ -23,6 +24,7 @@ COOKIE = "__Host-everyword"
 STAY = 400 * 24 * 3600  # Browsers allow no longer. Each visit starts it again.
 CODE_LIFE = 10 * 60
 LARGEST = 64 * 1024 * 1024
+ROOM = 100 * 1024 * 1024  # Kept free on the disk, so a new dictionary never stops your words from being saved.
 SIGN_IN = server.PAGE.with_name("signin.html")
 # The parts of the dictionary that the page uses. The sentence models, and the index for
 # finding a word from its description, are only for the panel and stay on the laptop.
@@ -85,6 +87,9 @@ class Dictionary:
             if part and start == 0:
                 size = 0
             if part and start == size:
+                if shutil.disk_usage(self.incoming).free < len(part) + ROOM:
+                    shutil.rmtree(self.incoming)
+                    raise ValueError("There is no room for another dictionary")
                 with path.open("r+b") as file:
                     file.truncate(size)
                     file.seek(size)
@@ -164,7 +169,8 @@ class CloudHandler(Handler):
         if (method, name) == ("GET", "hello"):
             with store.connect() as db:
                 return self.reply({"empty": sync.empty(db), "version": store.VERSION,
-                                   "ready": self.server.app is not None})
+                                   "ready": self.server.app is not None,
+                                   "backup": max((path.stem for path in backup.backups()), default=None)})
         if (method, name) == ("GET", "dictionary"):
             return self.reply(self.server.dictionary.sums())
         if (method, name) == ("POST", "dictionary"):

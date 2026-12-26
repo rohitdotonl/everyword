@@ -4,6 +4,7 @@ One person uses this. Ease of use and low upkeep come before features. Read [eve
 
 - `dictionary/` is copied from LexCore commit 71bea7d. It knows nothing about the user's words. `engine/` is unchanged. Of the builders, only those for the basic dictionary are here. The sentence models are used when they are already in the dictionary folder. To add them on a new laptop, run LexCore's own installer with `--senses`. It uses the same folder.
 - `learning/` holds the saved words, backups, the Lemma copy, and the choice of main meaning and advice (`words.py`).
+- `learning/offsite.py` sends the weekly copy to the private repository `everyword-words`, from the laptop only. It refuses a repository that is not private. `learning/watch.py` decides when the panel says that something has stopped. A new job that must not fail silently belongs in its `expected()`.
 - `learning/practice.py` holds the Practise rules: the next card, and what an answer changes. It keeps no session, so closing the page is always safe. `learning/fsrs/` is the review timing, copied in.
 - `web/` holds the server and the page. `qrcodegen.py` is Project Nayuki's library, unchanged. `literata.woff2` is the Literata font (SIL Open Font License 1.1). Icons are Lucide (ISC), copied into the top of the page.
 - In the page, yellow marks the word being read, like a highlighter pen, and the time bar. Green means learning, remembered or owned. Buttons are ink or grey.
@@ -30,10 +31,11 @@ One person uses this. Ease of use and low upkeep come before features. Read [eve
 
 - **The dictionary may no longer build from its sources.** `dictionary/builders/sources.json` points to public files that change, and the checksums accept only the versions from December 2026. Kaikki plans to remove `english.gz`. So `dictionary/prepare.py` first downloads a finished copy from the private release named in `COPY`, and builds only if that fails. The `keep` job in GitHub makes that release when it is missing.
 - If you change the builders, raise the number in `COPY`. Otherwise laptops and tests go on using the old copy. This needs a working build, so sources that are gone must be replaced first.
-- There is no automatic copy of the words outside the laptop and the Render account.
-- Nothing tells Rohit that sync or backups have stopped, except `everyword status`. A higher `VERSION` in the cloud pauses fetching on the laptop until `everyword update`.
+- A higher `VERSION` in the cloud pauses fetching on the laptop until `everyword update`. After three days of use the panel says so.
+- If the phone loses its connection in the two seconds between a meaning appearing and being saved, and the page is then closed, that one lookup is not saved.
+- A few technical words, such as *femur*, still say "Worth learning", because the dictionary has almost no "specialist" labels.
 - The sentence models run from `_lexcore_ettin` in the folder of one Python version. A new Python version on the laptop turns them off until LexCore's installer runs again.
-- Sending a different dictionary needs room for the old and new copies together on the 1 GB disk. One copy was about 400 MB in the tests.
+- Sending a different dictionary needs room for the old and new copies together on the 1 GB disk. One copy was about 400 MB in the tests. If it does not fit, the cloud keeps the old one, and 100 MB always stays free for the words.
 - Some words have no spare sentence for the 90-day test, so they are shown alone: 19 of 52 checked.
 - Not yet confirmed on Rohit's devices: the sound buttons, and choosing a meaning from a sentence with the models.
 

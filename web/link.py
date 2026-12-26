@@ -9,7 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from learning import backup, store, sync
+from learning import backup, store, sync, watch
 from lexcore import data_path
 
 from .cloud import DICTIONARY, checksum
@@ -137,6 +137,7 @@ class Cloud:
         except Exception:
             self.tag = None  # Not used, so ask for it again.
             raise
+        watch.synced().touch()
 
     def give(self):
         """Replace the cloud's words with this laptop's, and prove that every row arrived."""
