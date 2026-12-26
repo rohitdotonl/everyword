@@ -1,6 +1,7 @@
 """The weekly copy on GitHub, and the panel's warning, with a stand-in for GitHub's own command."""
 import os
 import sys
+from threading import Barrier, Thread
 import time
 import unittest
 from unittest.mock import patch
@@ -42,7 +43,8 @@ if not rest:
 file = root / rest
 if options.get("-X") == ["PUT"]:
     body = json.load(sys.stdin)
-    if file.exists() and "sha" not in body: sys.exit("gh: sha wasn't supplied (HTTP 422)")
+    if file.exists() and "sha" not in body: sys.exit("gh: Invalid request.\\n\\nsha wasn't supplied. (HTTP 422)")
+    with (home / "sent").open("a") as log: log.write("x")
     file.write_bytes(base64.b64decode(body["content"])); sys.exit()
 if not file.exists(): missing()
 if "-H" in options: sys.stdout.buffer.write(file.read_bytes())
@@ -92,6 +94,26 @@ class WeeklyCopy(WithGitHub):
             everyword.restore(None, github=True)
         self.assertIn("2099-01-01", str(shown.call_args_list))
         self.assertEqual(self.words(), {"bank", "fox", "wistful"})
+
+    def test_two_at_once_send_one_copy(self):
+        """The installer and the service it just started both find that a copy is due."""
+        self.save("bank")
+        start, problems = Barrier(2), []
+
+        def send():
+            start.wait()
+            try:
+                offsite.copy_if_due()
+            except Exception as error:
+                problems.append(error)
+
+        both = [Thread(target=send) for _ in range(2)]
+        for one in both:
+            one.start()
+        for one in both:
+            one.join()
+        self.assertEqual(problems, [])
+        self.assertEqual((self.home / "sent").read_text(), "x")
 
     def test_words_never_go_to_a_public_repository(self):
         self.remote.mkdir()

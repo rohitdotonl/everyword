@@ -138,8 +138,7 @@ def install():
 def weekly_copy():
     """Send the weekly copy if it is time, and say how it went."""
     try:
-        if offsite.due():
-            offsite.copy()
+        offsite.copy_if_due()
         if offsite.marker().exists():
             print(f"Weekly copy: newest {offsite.marker().read_text()[:10]}, in your private GitHub repository {offsite.REPOSITORY}")
         else:

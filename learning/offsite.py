@@ -5,6 +5,7 @@ already signed in here. Each copy is a new file, so a bad copy never replaces a 
 """
 import base64
 from datetime import date
+import fcntl
 import gzip
 import json
 import shutil
@@ -30,8 +31,8 @@ def gh(*command, data=None):
     except (OSError, subprocess.TimeoutExpired) as error:
         raise Failed(f"GitHub did not answer: {error}") from error
     if done.returncode:
-        lines = done.stderr.decode(errors="replace").strip().splitlines()
-        raise Failed(f"GitHub said: {lines[0] if lines else 'no reason'}")
+        reason = " ".join(done.stderr.decode(errors="replace").split())
+        raise Failed(f"GitHub said: {reason or 'no reason'}")
     return done.stdout
 
 
@@ -87,6 +88,15 @@ def copy(today=None):
     return name
 
 
+def copy_if_due():
+    """Send a copy when the last one is a week old. One at a time: the installer and the service can both ask."""
+    path = store.folder() / "copying"
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with path.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # The second one waits here, and then finds that nothing is due.
+        return copy() if due() else None
+
+
 def due():
     try:
         return time.time() - marker().stat().st_mtime > WEEK
@@ -95,12 +105,11 @@ def due():
 
 
 def weekly():
-    """Send a copy when the last one is a week old. If it fails, the next hour tries again."""
-    if due():
-        try:
-            return copy()
-        except Exception as error:  # This must never stop the sync or the phone page.
-            print(f"Everyword weekly copy: {error}", flush=True)
+    """For the service. If it fails, the next hour tries again."""
+    try:
+        return copy_if_due()
+    except Exception as error:  # This must never stop the sync or the phone page.
+        print(f"Everyword weekly copy: {error}", flush=True)
     return None
 
 
